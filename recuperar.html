@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Recuperar contraseña · CRIXO STORE</title>
+<style>
+  :root { --bg:#f5f7fb; --card:#fff; --tx:#0b1b3a; --mu:#5b6b8c; --bd:#d9e0ef; --az:#1450ff; --er:#c62828; --ok:#1b7f3b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#070b16; --card:#101830; --tx:#eef2ff; --mu:#9fb0d6; --bd:#25315a; --az:#4c82ff; --er:#ff7b7b; --ok:#5fd68a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); }
+  main { max-width:460px; margin:0 auto; }
+  h1 { font-size:1.45rem; margin:8px 0 4px; }
+  h2 { font-size:1.1rem; margin:0 0 4px; }
+  p { margin:6px 0; }
+  .mu { color:var(--mu); font-size:.92rem; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:16px; margin:16px 0; }
+  label { display:block; margin:12px 0 0; font-weight:600; font-size:.92rem; }
+  input { width:100%; margin-top:6px; padding:12px; font-size:16px; border-radius:10px; border:1px solid var(--bd); background:transparent; color:var(--tx); }
+  input:focus { outline:2px solid var(--az); border-color:transparent; }
+  button { width:100%; margin-top:16px; padding:13px; font-size:16px; font-weight:700; border:0; border-radius:12px; background:var(--az); color:#fff; cursor:pointer; }
+  button[disabled] { opacity:.55; cursor:wait; }
+  .line { background:transparent; color:var(--az); border:1px solid var(--az); }
+  .msg { min-height:1.3em; margin-top:10px; font-size:.95rem; }
+  .err { color:var(--er); } .ok { color:var(--ok); }
+  a { color:var(--az); }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← Volver a la tienda</a></p>
+  <h1>Recuperar contraseña</h1>
+  <p class="mu">Elige tu caso. Tu contraseña nueva debe tener mínimo 8 caracteres, con letras y números.</p>
+
+  <section class="card" id="admin">
+    <h2>Soy el administrador (dueño)</h2>
+    <p class="mu">Necesitas el <b>código de instalación</b> que guardaste en el servidor (el secreto <code>SETUP_TOKEN</code> de Cloudflare).</p>
+    <form id="fa" novalidate>
+      <label>Código de instalación<input id="a_code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Tu correo de administrador<input id="a_mail" type="email" autocomplete="email" autocapitalize="off" inputmode="email"></label>
+      <label>Contraseña nueva<input id="a_p1" type="password" autocomplete="new-password"></label>
+      <label>Repite la contraseña nueva<input id="a_p2" type="password" autocomplete="new-password"></label>
+      <button type="submit" id="a_btn">Cambiar mi contraseña</button>
+      <p class="msg" id="a_msg" role="alert"></p>
+    </form>
+  </section>
+
+  <section class="card" id="team">
+    <h2>Soy cliente, secretario o repartidor</h2>
+    <p class="mu">Paso 1: pide un código. El equipo de CRIXO te lo envía por WhatsApp (+240 555 690 956). Paso 2: escribe el código y tu contraseña nueva.</p>
+    <form id="f1" novalidate>
+      <label>Tu correo<input id="t_mail" type="email" autocomplete="email" autocapitalize="off" inputmode="email"></label>
+      <button type="submit" id="t_btn1" class="line">1. Pedir código</button>
+      <p class="msg" id="t_msg1" role="alert"></p>
+    </form>
+    <form id="f2" novalidate>
+      <label>Código de 6 números<input id="t_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+      <label>Contraseña nueva<input id="t_p1" type="password" autocomplete="new-password"></label>
+      <label>Repite la contraseña nueva<input id="t_p2" type="password" autocomplete="new-password"></label>
+      <button type="submit" id="t_btn2">2. Cambiar mi contraseña</button>
+      <p class="msg" id="t_msg2" role="alert"></p>
+    </form>
+  </section>
+  <p class="mu">Por seguridad, esta página no guarda nada en tu teléfono.</p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var base = ((window.CRIXO_CONFIG && window.CRIXO_CONFIG.apiBase) || "").replace(/\/+$/, "");
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id, text, ok) { var el = $(id); el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+  function passOk(p1, p2) {
+    if (p1 !== p2) return "Las dos contraseñas no son iguales.";
+    if (p1.length < 8 || !/[A-Za-z]/.test(p1) || !/[0-9]/.test(p1)) return "La contraseña necesita mínimo 8 caracteres, con letras y números.";
+    return "";
+  }
+  function post(path, body) {
+    if (!base) return Promise.reject(new Error("Esta página no está conectada al servidor."));
+    return fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = JSON.parse(t); } catch (e) {}
+        if (!r.ok) throw new Error((j && j.mensaje) || "No se pudo completar. Revisa los datos e inténtalo otra vez.");
+        return j || {};
+      });
+    }, function () { throw new Error("No hay conexión con el servidor. Revisa tu internet."); });
+  }
+  function run(btnId, msgId, fn) {
+    var b = $(btnId); b.disabled = true; show(msgId, "", true);
+    fn().then(function (m) { show(msgId, m, true); }, function (e) { show(msgId, e.message, false); }).then(function () { b.disabled = false; });
+  }
+  $("fa").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = $("a_code").value.trim(), mail = $("a_mail").value.trim().toLowerCase(), p1 = $("a_p1").value, p2 = $("a_p2").value;
+    if (!code || !mail) return show("a_msg", "Escribe el código de instalación y tu correo.", false);
+    var pe = passOk(p1, p2); if (pe) return show("a_msg", pe, false);
+    run("a_btn", "a_msg", function () {
+      return post("/setup/recover", { setup_token: code, email: mail, password: p1 }).then(function () {
+        $("a_code").value = ""; $("a_p1").value = ""; $("a_p2").value = "";
+        return "Listo. Ya cambiaste tu contraseña. Vuelve a la tienda y entra con la nueva.";
+      });
+    });
+  });
+  $("f1").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var mail = $("t_mail").value.trim().toLowerCase();
+    if (!mail) return show("t_msg1", "Escribe tu correo.", false);
+    run("t_btn1", "t_msg1", function () {
+      return post("/auth/reset/request", { email: mail }).then(function (j) { return j.mensaje || "Si tu correo existe, el equipo te enviará un código por WhatsApp."; });
+    });
+  });
+  $("f2").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var mail = $("t_mail").value.trim().toLowerCase(), code = $("t_code").value.trim(), p1 = $("t_p1").value, p2 = $("t_p2").value;
+    if (!mail) return show("t_msg2", "Escribe tu correo en el paso 1.", false);
+    if (!/^\d{6}$/.test(code)) return show("t_msg2", "El código tiene 6 números.", false);
+    var pe = passOk(p1, p2); if (pe) return show("t_msg2", pe, false);
+    run("t_btn2", "t_msg2", function () {
+      return post("/auth/reset/confirm", { email: mail, code: code, password: p1 }).then(function () {
+        $("t_code").value = ""; $("t_p1").value = ""; $("t_p2").value = "";
+        return "Listo. Ya cambiaste tu contraseña. Vuelve a la tienda y entra con la nueva.";
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
