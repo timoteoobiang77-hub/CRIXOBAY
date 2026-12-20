@@ -30,3 +30,42 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function iniciar() { try { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); poner(); } catch (e) { /* nada */ } }
   if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
 })();
+
+/* Nombre de la tienda: CRIXO STORE -> CRIXOBAY (20 dic 2026). Cambia lo que se ve en pantalla, el titulo,
+   los enlaces de WhatsApp y las notificaciones, sin tocar el resto del diseno. */
+(function () {
+  var VIEJO = /CRIXO(?:%20|\+| )STORE/g, NUEVO = "CRIXOBAY";
+  function arreglar(s) { return typeof s === "string" && s.indexOf("STORE") > -1 ? s.replace(VIEJO, NUEVO) : s; }
+  var ATTRS = ["aria-label", "title", "alt", "placeholder", "href", "content", "value"];
+  function nodo(n) {
+    try {
+      if (n.nodeType === 3) { var v = arreglar(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
+      if (n.nodeType !== 1 || n.tagName === "SCRIPT" || n.tagName === "STYLE") return;
+      for (var i = 0; i < ATTRS.length; i++) { var a = n.getAttribute(ATTRS[i]); if (a) { var b = arreglar(a); if (b !== a) n.setAttribute(ATTRS[i], b); } }
+      for (var c = n.firstChild; c; c = c.nextSibling) nodo(c);
+    } catch (e) { /* nada */ }
+  }
+  function iniciar() {
+    try {
+      nodo(document.documentElement);
+      new MutationObserver(function (ms) {
+        for (var i = 0; i < ms.length; i++) {
+          var m = ms[i];
+          if (m.type === "childList") { for (var j = 0; j < m.addedNodes.length; j++) nodo(m.addedNodes[j]); }
+          else if (m.type === "characterData") nodo(m.target);
+          else if (m.type === "attributes") { var a = m.target.getAttribute(m.attributeName); var b = arreglar(a); if (b !== a) m.target.setAttribute(m.attributeName, b); }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    } catch (e) { /* nada */ }
+  }
+  try {
+    var abrir = window.open;
+    window.open = function (u) { var r = Array.prototype.slice.call(arguments); r[0] = arreglar(u); return abrir.apply(window, r); };
+    document.addEventListener("click", function (ev) {
+      var a = ev.target && ev.target.closest && ev.target.closest("a[href]");
+      if (a) { var h = a.getAttribute("href"), n = arreglar(h); if (n !== h) a.setAttribute("href", n); }
+    }, true);
+  } catch (e) { /* nada */ }
+  if (document.documentElement) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
+  document.addEventListener("DOMContentLoaded", function () { nodo(document.documentElement); });
+})();
