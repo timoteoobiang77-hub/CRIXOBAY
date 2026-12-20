@@ -41,6 +41,10 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     try {
       if (n.nodeType === 3) { var v = arreglar(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
       if (n.nodeType !== 1 || n.tagName === "SCRIPT" || n.tagName === "STYLE") return;
+      if (n.classList && n.classList.contains("logo-text")) {
+        var lb = n.querySelector("b"), ls = n.querySelector("small");
+        if (lb && ls && lb.textContent === "CRIXO" && ls.textContent === "STORE") { lb.textContent = "CRIXOBAY"; ls.parentNode.removeChild(ls); }
+      }
       for (var i = 0; i < ATTRS.length; i++) { var a = n.getAttribute(ATTRS[i]); if (a) { var b = arreglar(a); if (b !== a) n.setAttribute(ATTRS[i], b); } }
       for (var c = n.firstChild; c; c = c.nextSibling) nodo(c);
     } catch (e) { /* nada */ }
