@@ -51,3 +51,22 @@ Auditoría: actor, acción, pedido_id, fecha y metadatos no sensibles.
 
 ## Antes de activar en producción
 El Worker `crixo-api` y el esquema D1 `crixo-db` deben inspeccionarse y migrarse de forma compatible. El repositorio Pages contiene el frontend, pero no incluye el código del Worker ni su esquema actual; por eso esta especificación no crea todavía endpoints operativos ni altera el checkout en producción. También hay que definir cómo se valida el pago y qué método se usará para el correo y WhatsApp.
+
+
+## Panel del secretario: implementación manual
+- Mostrar una bandeja de pedidos con filtros por estado y búsqueda por número, cliente o producto.
+- Abrir el detalle del pedido y consultar contacto WhatsApp, correo, artículos, región/plataforma, total y estado del pago.
+- Acciones disponibles: iniciar compra, registrar proveedor y referencia, guardar el código de forma protegida, marcar envío por WhatsApp, marcar envío por correo y confirmar entrega.
+- La confirmación final solo se habilita cuando el pago está validado y ambos canales figuran como enviados.
+- Guardar en auditoría el usuario secretario, fecha y acciones. No mostrar códigos a otros clientes ni permitir que el cliente cambie estados.
+
+## Pendientes del modo administrador: catálogo
+- Añadir campos para crear y editar el precio de cada producto, con moneda y precio visible al cliente.
+- Permitir subir una imagen principal y hasta 3 imágenes adicionales por producto.
+- Permitir adaptar imágenes antes de guardarlas: recortar, ajustar encuadre y proporción, y previsualizar cómo se verán en las tarjetas y en el detalle del producto.
+- Permitir reordenar imágenes, elegir cuál es la principal y eliminar/reemplazar imágenes.
+- Guardar imágenes en almacenamiento de objetos (por ejemplo Cloudflare R2) y guardar en D1 solo sus URLs/identificadores y metadatos; validar tipo, tamaño y permisos de administrador.
+- Los cambios de precio e imágenes deben persistir en el backend y reflejarse en la tienda sin editar manualmente el HTML.
+
+## Bloqueo técnico actual
+El repositorio Pages contiene un archivo _worker.js que solo sirve recursos estáticos y delega el resto a env.ASSETS.fetch(request). La API real está configurada en https://crixo-api.timoteoobiang77.workers.dev, pero su código fuente y el esquema de crixo-db no están en este repositorio. No crear endpoints ni cambiar el checkout a ciegas: primero hay que obtener acceso al código del Worker y revisar las tablas, autenticación y validación de pagos.
