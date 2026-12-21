@@ -248,8 +248,106 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       t.__fb = 1; t.src = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#eaf1ff'/><rect x='28' y='30' width='44' height='40' rx='6' fill='none' stroke='#1257e0' stroke-width='5'/></svg>");
     }
   }, true);
+  /* ===== ADMIN · CATALOGO: editar precio y subir fotos de cada producto ===== */
+  var QX = { busy: false };
+  function qe(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function qestilo() {
+    if (document.getElementById("crixo-admin")) return;
+    var s = document.createElement("style"); s.id = "crixo-admin";
+    s.textContent = ".qx-box{margin:10px 0;padding:12px;border:1px dashed #b9c8ee;border-radius:14px;background:#f7faff}.qx-box label{display:block;font-weight:600}.qx-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.qx-row label{flex:1;min-width:140px}.qx-t{margin:12px 0 6px;font-weight:700}.qx-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.qx-th{border:1px solid #d5def5;border-radius:12px;padding:6px;background:#fff;text-align:center}.qx-th .qx-im{height:110px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px;background:#eef2fb}.qx-th img{max-width:100%;max-height:100%;object-fit:contain}.qx-th .qx-b{display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap}.qx-th button,.qx-add{border:1px solid #1257e0;background:#fff;color:#1257e0;border-radius:10px;padding:6px 9px;font-size:14px}.qx-th .qx-pr{display:block;font-size:13px;font-weight:700;color:#0b7a35}.qx-th .qx-x{border-color:#b3261e;color:#b3261e}.qx-add{margin-top:8px;width:100%;padding:10px;font-weight:600}.qx-msg{margin-top:8px;font-size:14px;min-height:18px}.qx-hint{font-size:14px;color:#52607a;margin:10px 0 0}";
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function qmsg(card, t, mala) { var m = card.querySelector(".qx-msg"); if (m) { m.textContent = t; m.style.color = mala ? "#b3261e" : "#0b7a35"; } }
+  function qpintar(card, p) {
+    var imgs = (p.images || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); }), box = card.querySelector(".qx-box"), api = window.CRIXO_API;
+    card.setAttribute("data-qid", p.id);
+    var h = '<div class="qx-row"><label>Precio (XAF)<input class="qx-pin" inputmode="numeric" placeholder="Sin precio" value="' + (p.price > 0 ? p.price : "") + '"></label><button class="ap-b" data-q="price">Guardar precio</button></div>' +
+      '<div class="qx-t">Fotos (' + imgs.length + "/4) · la primera es la principal</div><div class=\"qx-fotos\">" +
+      imgs.map(function (im, i) {
+        return '<div class="qx-th" data-img="' + qe(im.id) + '"><div class="qx-im"><img src="' + qe(im.url) + '" alt=""></div>' + (i === 0 ? '<span class="qx-pr">★ Principal</span>' : '<div class="qx-b"><button data-q="main">★ Principal</button></div>') +
+          '<div class="qx-b">' + (i > 0 ? '<button data-q="left" aria-label="Mover antes">◀</button>' : "") + (i < imgs.length - 1 ? '<button data-q="right" aria-label="Mover después">▶</button>' : "") + '<button class="qx-x" data-q="del">Quitar</button></div></div>';
+      }).join("") + "</div>" +
+      (imgs.length < 4 ? '<button class="qx-add" data-q="pick">+ Añadir foto (' + (4 - imgs.length) + " libres)</button>" : '<p class="qx-hint">Ya tiene 4 fotos. Quita una para añadir otra.</p>') +
+      '<input class="qx-file" type="file" accept="image/*" multiple hidden><div class="qx-msg" role="status"></div>';
+    if (!box) { box = document.createElement("div"); box.className = "qx-box"; var ref = card.querySelector(".ap-muted"); if (ref && ref.nextSibling) card.insertBefore(box, ref.nextSibling); else card.appendChild(box); }
+    box.innerHTML = h;
+  }
+  function qrecargar(card) {
+    var api = window.CRIXO_API, id = card.getAttribute("data-qid");
+    return api.req("GET", "/admin/products").then(function (r) { var p = (r.products || []).filter(function (x) { return x.id === id; })[0]; if (p) qpintar(card, p); });
+  }
+  function adminCat() {
+    var api = window.CRIXO_API, panel = document.getElementById("apiPanel");
+    if (!api || !api.req || !panel || QX.busy) return;
+    var np = panel.querySelector("#np-name");
+    if (np) { var f = np.closest(".ap-card"); if (f && !f.querySelector(".qx-hint")) { qestilo(); f.insertAdjacentHTML("beforeend", '<p class="qx-hint">Cuando lo crees, busca su tarjeta más abajo: ahí pones el precio y hasta 4 fotos (la primera es la principal).</p>'); } }
+    var pend = [];
+    Array.prototype.forEach.call(panel.querySelectorAll('.ap-card [data-p="togglepub"]'), function (b) { var c = b.closest(".ap-card"); if (c && !c.getAttribute("data-qx")) { c.setAttribute("data-qx", "1"); pend.push([c, b.getAttribute("data-id")]); } });
+    if (!pend.length) return;
+    qestilo(); QX.busy = true;
+    api.req("GET", "/admin/products").then(function (r) {
+      var by = {}; (r.products || []).forEach(function (p) { by[p.id] = p; });
+      pend.forEach(function (x) { if (by[x[1]] && x[0].isConnected) qpintar(x[0], by[x[1]]); });
+    }).catch(function () { pend.forEach(function (x) { x[0].removeAttribute("data-qx"); }); }).then(function () { QX.busy = false; });
+  }
+  function qreducir(file) {
+    return new Promise(function (ok, no) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 1100 / Math.max(w, h)), c = document.createElement("canvas"), x;
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        var q = 0.86, intentar = function () { c.toBlob(function (b) { if (!b) return no(new Error("No se pudo preparar la foto.")); if (b.size > 560 * 1024 && q > 0.4) { q -= 0.12; return intentar(); } if (b.size > 590 * 1024) return no(new Error("La foto es demasiado grande.")); ok(b); }, "image/jpeg", q); };
+        intentar();
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); no(new Error("No se pudo leer esa foto. Prueba con otra.")); };
+      im.src = url;
+    });
+  }
+  function qsubir(card, files) {
+    var api = window.CRIXO_API, id = card.getAttribute("data-qid"), n = card.querySelectorAll(".qx-th").length, lista = Array.prototype.slice.call(files).slice(0, Math.max(0, 4 - n)), i = 0;
+    if (!lista.length) return qmsg(card, "Ya tiene 4 fotos. Quita una primero.", true);
+    var sig = function () {
+      if (i >= lista.length) return qrecargar(card).then(function () { qmsg(card, "Listo: foto guardada. Ya se ve en la tienda."); });
+      qmsg(card, "Subiendo foto " + (i + 1) + " de " + lista.length + "…");
+      return qreducir(lista[i]).then(function (b) {
+        return fetch(api.base + "/products/" + encodeURIComponent(id) + "/photos", { method: "POST", headers: { authorization: "Bearer " + api.token(), "content-type": "image/jpeg" }, body: b }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { /* nada */ } if (!r.ok) throw new Error((j && j.mensaje) || "No se pudo subir la foto."); }); }, function () { throw new Error("No hay conexión con el servidor."); });
+      }).then(function () { i++; return sig(); });
+    };
+    sig().catch(function (e) { qrecargar(card).then(function () { qmsg(card, e.message, true); }, function () { qmsg(card, e.message, true); }); });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest("[data-q]"); if (!b) return;
+    var card = b.closest(".ap-card"), api = window.CRIXO_API; if (!card || !api) return;
+    var a = b.getAttribute("data-q"), id = card.getAttribute("data-qid"), th = b.closest(".qx-th"), ids = Array.prototype.map.call(card.querySelectorAll(".qx-th"), function (t) { return t.getAttribute("data-img"); });
+    var ordenar = function (nuevo) { qmsg(card, "Guardando orden…"); return api.req("PUT", "/products/" + id + "/images/order", { ids: nuevo }).then(function () { return qrecargar(card); }).then(function () { qmsg(card, "Orden guardado."); }).catch(function (e) { qmsg(card, e.message, true); }); };
+    if (a === "pick") { var fi = card.querySelector(".qx-file"); if (fi) fi.click(); return; }
+    if (a === "price") {
+      var v = (card.querySelector(".qx-pin").value || "").replace(/[\s.,]/g, ""), n = parseInt(v, 10);
+      if (!/^\d+$/.test(v) || !(n >= 0) || n > 100000000) return qmsg(card, "Escribe el precio con números, por ejemplo 27000.", true);
+      qmsg(card, "Guardando precio…");
+      return api.req("PATCH", "/products/" + id, { price: n, reason: "Precio cambiado desde el panel de administración" }).then(function (r) {
+        if (r && r.requiere_autorizacion) return qmsg(card, "Enviado al administrador para que lo autorice.");
+        var m = card.querySelector(".ap-muted"); if (m) m.textContent = api.fmt(n); qmsg(card, n > 0 ? "Precio guardado: " + api.fmt(n) : "Quedó sin precio (la tienda mostrará «precio por confirmar»).");
+      }).catch(function (e) { qmsg(card, e.message, true); });
+    }
+    if (!th) return;
+    var im = th.getAttribute("data-img"), pos = ids.indexOf(im);
+    if (a === "main") { ids.splice(pos, 1); ids.unshift(im); return ordenar(ids); }
+    if (a === "left" && pos > 0) { ids.splice(pos - 1, 0, ids.splice(pos, 1)[0]); return ordenar(ids); }
+    if (a === "right" && pos < ids.length - 1) { ids.splice(pos + 1, 0, ids.splice(pos, 1)[0]); return ordenar(ids); }
+    if (a === "del") {
+      if (!window.confirm("¿Quitar esta foto del producto?")) return;
+      qmsg(card, "Quitando foto…");
+      return api.req("DELETE", "/products/" + id + "/images/" + encodeURIComponent(im)).then(function () { var resto = ids.filter(function (x) { return x !== im; }); return resto.length ? api.req("PUT", "/products/" + id + "/images/order", { ids: resto }) : null; }).then(function () { return qrecargar(card); }).then(function () { qmsg(card, "Foto quitada."); }).catch(function (e) { qmsg(card, e.message, true); });
+    }
+  }, true);
+  document.addEventListener("change", function (ev) {
+    var t = ev.target; if (!t || !t.classList || !t.classList.contains("qx-file")) return;
+    var card = t.closest(".ap-card"); if (!card || !t.files || !t.files.length) return;
+    var fs = t.files; qsubir(card, fs); setTimeout(function () { try { t.value = ""; } catch (e) { /* nada */ } }, 0);
+  }, true);
   var tm = null;
-  function programar() { if (tm) return; tm = setTimeout(function () { tm = null; arreglos(); }, 80); }
+  function programar() { if (tm) return; tm = setTimeout(function () { tm = null; arreglos(); try { adminCat(); } catch (e) { try { console.error("adminCat Error", e && e.message); } catch (x) { /* nada */ } } }, 80); }
   function iniciar() { estilo(); try { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* nada */ } window.addEventListener("hashchange", programar); arreglos(); }
   if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
 })();
