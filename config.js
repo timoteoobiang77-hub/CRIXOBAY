@@ -170,6 +170,17 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
         var lb = ae.closest("label");
         if (lb && lb.firstChild && lb.firstChild.nodeType === 3) lb.firstChild.nodeValue = "Correo o tel\u00e9fono";
       }
+      if (ae && reg && !ae.__op) {
+        ae.__op = 1; ae.type = "text"; ae.setAttribute("inputmode", "email"); ae.setAttribute("autocapitalize", "none"); ae.placeholder = "tucorreo@gmail.com (opcional)";
+        var l1 = ae.closest("label"); if (l1 && l1.firstChild && l1.firstChild.nodeType === 3) l1.firstChild.nodeValue = "Correo electr\u00f3nico (opcional)";
+        var l2 = reg.closest("label"); if (l2 && l2.firstChild && l2.firstChild.nodeType === 3) l2.firstChild.nodeValue = "Tel\u00e9fono (con \u00e9l podr\u00e1s entrar)";
+      }
+      if (document.body.textContent.indexOf("@tel.crixobay.local") >= 0) {
+        var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), nd, ls = [];
+        while ((nd = tw.nextNode())) { if (nd.nodeValue.indexOf("@tel.crixobay.local") >= 0) ls.push(nd); }
+        ls.forEach(function (x) { x.nodeValue = x.nodeValue.replace(/\d+@tel\.crixobay\.local/g, "(sin correo)"); });
+      }
+      avChip();
       /* 2) miniaturas en subcategorias */
       document.querySelectorAll(".subs button[data-v]").forEach(function (b) {
         var u = SUBIMG[b.getAttribute("data-v")];
@@ -241,6 +252,41 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Enter" && ev.target && (ev.target.id === "ae" || ev.target.id === "ap")) telefono();
   }, true);
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest("[data-api=register]"); if (!b) return;
+    var ae = document.getElementById("ae"), ph = document.getElementById("aph"); if (!ae || !ph || ae.value.trim()) return;
+    var d = ph.value.replace(/\D/g, "");
+    if (d.length < 7 || d.length > 15) { var er = document.getElementById("aErr"); if (er) er.textContent = "Escribe tu tel\u00e9fono o un correo."; ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    ae.value = d + "@tel.crixobay.local"; setTimeout(function () { ae.value = ""; }, 0);
+  }, true);
+  /* ===== AVISOS: al salir de la tienda, un recordatorio con lo ultimo que miro ===== */
+  var AV = "crixo-av", AVT = "crixo-av-t";
+  function avGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function avSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* nada */ } }
+  function avOk() { return "Notification" in window && "serviceWorker" in navigator; }
+  function avChip() {
+    if (!avOk() || Notification.permission !== "default" || avGet(AV) === "no" || document.getElementById("crixo-avchip") || !leer().length) return;
+    var d = document.createElement("div"); d.id = "crixo-avchip"; d.setAttribute("role", "dialog");
+    d.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:9998;background:#fff;color:#14213d;border:1px solid #cdd8f3;border-radius:16px;padding:12px 14px;box-shadow:0 8px 28px rgba(18,87,224,.22);font-size:15px";
+    d.innerHTML = '<div style="font-weight:700;margin-bottom:6px">🔔 ¿Quieres avisos?</div><div style="margin-bottom:10px">Te recordamos tu pedido y te enseñamos lo que te puede gustar.</div><div style="display:flex;gap:8px"><button type="button" data-av="si" style="flex:1;padding:10px;border-radius:10px;border:0;background:#1257e0;color:#fff;font-weight:600">Activar avisos</button><button type="button" data-av="no" style="padding:10px 14px;border-radius:10px;border:1px solid #cdd8f3;background:#fff;color:#14213d">Ahora no</button></div>';
+    d.addEventListener("click", function (ev) {
+      var t = ev.target && ev.target.closest && ev.target.closest("[data-av]"); if (!t) return;
+      if (t.getAttribute("data-av") === "no") { avSet(AV, "no"); d.remove(); return; }
+      try { Promise.resolve(Notification.requestPermission()).then(function (p) { avSet(AV, p === "granted" ? "si" : "no"); d.remove(); }, function () { d.remove(); }); } catch (e) { d.remove(); }
+    });
+    document.body.appendChild(d);
+  }
+  function avSalir() {
+    if (!avOk() || Notification.permission !== "granted") return;
+    if (Date.now() - Number(avGet(AVT) || 0) < 6 * 3600 * 1000) return;
+    var l = leer(), x = l[0], body, url = "./";
+    if (x) { body = "¿Sigues buscando «" + x.n + "»? Termina tu compra en CRIXOBAY." + (l[1] ? " También te puede gustar «" + l[1].n + "»." : ""); url = "./#/producto/" + encodeURIComponent(x.id); }
+    else body = "Tu pedido te espera. ¿Seguimos comprando en CRIXOBAY?";
+    avSet(AVT, String(Date.now()));
+    navigator.serviceWorker.ready.then(function (r) { return r.showNotification("CRIXOBAY", { body: body, icon: "icon-192.png", badge: "icon-192.png", tag: "crixo-vuelve", data: { url: url } }); }).catch(function () { /* nada */ });
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") avSalir(); });
+  window.addEventListener("pagehide", avSalir);
   /* si falla una foto de categoria, se pone un dibujo en su lugar */
   document.addEventListener("error", function (ev) {
     var t = ev.target;
@@ -254,10 +300,42 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function qestilo() {
     if (document.getElementById("crixo-admin")) return;
     var s = document.createElement("style"); s.id = "crixo-admin";
-    s.textContent = ".qx-box{margin:10px 0;padding:12px;border:1px dashed #b9c8ee;border-radius:14px;background:#f7faff}.qx-box label{display:block;font-weight:600}.qx-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.qx-row label{flex:1;min-width:140px}.qx-t{margin:12px 0 6px;font-weight:700}.qx-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.qx-th{border:1px solid #d5def5;border-radius:12px;padding:6px;background:#fff;text-align:center}.qx-th .qx-im{height:110px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px;background:#eef2fb}.qx-th img{max-width:100%;max-height:100%;object-fit:contain}.qx-th .qx-b{display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap}.qx-th button,.qx-add{border:1px solid #1257e0;background:#fff;color:#1257e0;border-radius:10px;padding:6px 9px;font-size:14px}.qx-th .qx-pr{display:block;font-size:13px;font-weight:700;color:#0b7a35}.qx-th .qx-x{border-color:#b3261e;color:#b3261e}.qx-add{margin-top:8px;width:100%;padding:10px;font-weight:600}.qx-msg{margin-top:8px;font-size:14px;min-height:18px}.qx-hint{font-size:14px;color:#52607a;margin:10px 0 0}";
+    s.textContent = ".qx-box{margin:10px 0;padding:12px;border:1px dashed #b9c8ee;border-radius:14px;background:#f7faff}.qx-box label{display:block;font-weight:600}.qx-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.qx-row label{flex:1;min-width:140px}.qx-t{margin:12px 0 6px;font-weight:700}.qx-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.qx-th{border:1px solid #d5def5;border-radius:12px;padding:6px;background:#fff;text-align:center}.qx-th .qx-im{height:110px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px;background:#eef2fb}.qx-th img{max-width:100%;max-height:100%;object-fit:contain}.qx-th .qx-b{display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap}.qx-th button,.qx-add{border:1px solid #1257e0;background:#fff;color:#1257e0;border-radius:10px;padding:6px 9px;font-size:14px}.qx-th .qx-pr{display:block;font-size:13px;font-weight:700;color:#0b7a35}.qx-th .qx-x{border-color:#b3261e;color:#b3261e}.qx-add{margin-top:8px;width:100%;padding:10px;font-weight:600}.qx-msg{margin-top:8px;font-size:14px;min-height:18px}.qx-hint{font-size:14px;color:#52607a;margin:10px 0 0}.qx-st{border:1px solid #d5def5;border-radius:12px;padding:8px;background:#fff;margin-bottom:8px}.qx-sl{font-weight:600;margin-bottom:6px}.qx-sr{display:flex;gap:6px;align-items:center}.qx-sr button{border:1px solid #1257e0;background:#fff;color:#1257e0;border-radius:10px;padding:8px 12px;font-size:15px}.qx-sr .qx-pm{width:46px;height:46px;font-size:24px;line-height:1;padding:0}.qx-sin{flex:1;min-width:0;width:80px}";
     (document.head || document.documentElement).appendChild(s);
   }
   function qmsg(card, t, mala) { var m = card.querySelector(".qx-msg"); if (m) { m.textContent = t; m.style.color = mala ? "#b3261e" : "#0b7a35"; } }
+  function qvar(v) { var o = v.options; if (typeof o === "string") { try { o = JSON.parse(o); } catch (e) { /* nada */ } } var t = o && typeof o === "object" ? Object.keys(o).map(function (k) { return o[k]; }).join(" · ") : String(o || ""); return t || "Única"; }
+  function qstock(p) {
+    var vs = p.variants || []; if (!vs.length) return "";
+    return '<div class="qx-t">Stock</div>' + vs.map(function (v) {
+      var s = v.stock | 0, r = v.reserved | 0;
+      return '<div class="qx-st" data-v="' + qe(v.id) + '" data-s="' + s + '" data-r="' + r + '"><div class="qx-sl">' + qe(qvar(v)) + ' · <span class="qx-n">' + s + '</span> en almacén' + (r ? " (" + r + " reservadas)" : "") + '</div><div class="qx-sr"><button class="qx-pm" data-q="vminus" aria-label="Bajar 1">−</button><button class="qx-pm" data-q="vplus" aria-label="Subir 1">+</button><input class="qx-sin" inputmode="numeric" placeholder="Nº fijo"><button data-q="vfix">Fijar</button></div></div>';
+    }).join("");
+  }
+  function qmover(card, row, a) {
+    if (row.getAttribute("data-busy")) return;
+    var api = window.CRIXO_API, vid = row.getAttribute("data-v"), cur = parseInt(row.getAttribute("data-s"), 10) || 0, res = parseInt(row.getAttribute("data-r"), 10) || 0, delta;
+    if (a === "vplus") delta = 1;
+    else if (a === "vminus") { if (cur - 1 < res) return qmsg(card, cur <= 0 ? "Ya está en 0." : "Hay " + res + " reservadas: no se puede bajar más.", true); delta = -1; }
+    else {
+      var raw = (row.querySelector(".qx-sin").value || "").replace(/[\s.,]/g, "");
+      if (!/^\d+$/.test(raw)) return qmsg(card, "Escribe el número de unidades, por ejemplo 25.", true);
+      var n = parseInt(raw, 10);
+      if (n > 1000000) return qmsg(card, "Ese número es demasiado grande.", true);
+      if (n < res) return qmsg(card, "No puede quedar por debajo de las " + res + " reservadas.", true);
+      delta = n - cur; if (delta === 0) return qmsg(card, "Ya tiene " + n + " unidades.");
+    }
+    var body = delta > 0 ? { variant_id: vid, kind: "entrada", qty: delta, reason: "Stock subido desde el panel" } : { variant_id: vid, kind: "ajuste", qty: delta, reason: "Stock bajado desde el panel" };
+    row.setAttribute("data-busy", "1"); qmsg(card, "Guardando stock…");
+    api.req("POST", "/inventory/movements", body).then(function (r) {
+      var s = r && r.stock != null ? r.stock : cur + delta, rs = r && r.reserved != null ? r.reserved : res;
+      row.setAttribute("data-s", s); row.setAttribute("data-r", rs); row.querySelector(".qx-n").textContent = s;
+      var inp = document.getElementById("st-" + vid), fila = inp && inp.closest(".ap-row");
+      if (fila) { var bb = fila.querySelector("b"); if (bb) bb.textContent = r && r.available != null ? r.available : s - rs; var mu = fila.querySelector(".ap-muted"); if (mu) mu.textContent = "(" + s + " en almacén, " + rs + " reservadas)"; }
+      var fi = row.querySelector(".qx-sin"); if (fi) fi.value = "";
+      qmsg(card, "Stock guardado: " + s + " unidades.");
+    }).catch(function (e) { qmsg(card, e.message, true); }).then(function () { row.removeAttribute("data-busy"); });
+  }
   function qpintar(card, p) {
     var imgs = (p.images || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); }), box = card.querySelector(".qx-box"), api = window.CRIXO_API;
     card.setAttribute("data-qid", p.id);
@@ -268,7 +346,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
           '<div class="qx-b">' + (i > 0 ? '<button data-q="left" aria-label="Mover antes">◀</button>' : "") + (i < imgs.length - 1 ? '<button data-q="right" aria-label="Mover después">▶</button>' : "") + '<button class="qx-x" data-q="del">Quitar</button></div></div>';
       }).join("") + "</div>" +
       (imgs.length < 4 ? '<button class="qx-add" data-q="pick">+ Añadir foto (' + (4 - imgs.length) + " libres)</button>" : '<p class="qx-hint">Ya tiene 4 fotos. Quita una para añadir otra.</p>') +
-      '<input class="qx-file" type="file" accept="image/*" multiple hidden><div class="qx-msg" role="status"></div>';
+      qstock(p) + '<input class="qx-file" type="file" accept="image/*" multiple hidden><div class="qx-msg" role="status"></div>';
     if (!box) { box = document.createElement("div"); box.className = "qx-box"; var ref = card.querySelector(".ap-muted"); if (ref && ref.nextSibling) card.insertBefore(box, ref.nextSibling); else card.appendChild(box); }
     box.innerHTML = h;
   }
@@ -320,6 +398,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var card = b.closest(".ap-card"), api = window.CRIXO_API; if (!card || !api) return;
     var a = b.getAttribute("data-q"), id = card.getAttribute("data-qid"), th = b.closest(".qx-th"), ids = Array.prototype.map.call(card.querySelectorAll(".qx-th"), function (t) { return t.getAttribute("data-img"); });
     var ordenar = function (nuevo) { qmsg(card, "Guardando orden…"); return api.req("PUT", "/products/" + id + "/images/order", { ids: nuevo }).then(function () { return qrecargar(card); }).then(function () { qmsg(card, "Orden guardado."); }).catch(function (e) { qmsg(card, e.message, true); }); };
+    if (a === "vminus" || a === "vplus" || a === "vfix") { var fila = b.closest(".qx-st"); if (fila) qmover(card, fila, a); return; }
     if (a === "pick") { var fi = card.querySelector(".qx-file"); if (fi) fi.click(); return; }
     if (a === "price") {
       var v = (card.querySelector(".qx-pin").value || "").replace(/[\s.,]/g, ""), n = parseInt(v, 10);
