@@ -27,8 +27,9 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
         if (el && el.subs) el.subs.forEach(function (sb) { if (sb[0] === "iphone") sb[1] = "M\u00f3viles"; });
         if (!cats.some(function (k) { return k.id === "accesorios"; })) {
           var base = cats.filter(function (k) { return k.id === "electronica"; })[0] || cats[0] || {};
-          var ac = { id: "accesorios", name: "Accesorios", icon: base.icon || "bolt", blurb: "Fundas, cargadores, cables y m\u00e1s para tu m\u00f3vil.", subs: [],
+          var ac = { id: "accesorios", name: "Accesorios", icon: base.icon || "bolt", blurb: "Pelucas, extensiones, fundas, cargadores y m\u00e1s.", subs: [["pelucas", "Pelucas para mujeres"]],
             img: "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fff4e5'/><rect x='34' y='14' width='32' height='60' rx='8' fill='#f59e0b'/><rect x='40' y='22' width='20' height='36' rx='3' fill='#fff'/><path d='M50 74v10M42 88h16' stroke='#b45309' stroke-width='5' stroke-linecap='round'/></svg>") };
+          ac.img = "img/g/peluca-liso-10-1.webp";
           var pos = cats.map(function (k) { return k.id; }).indexOf("electronica");
           cats.splice(pos >= 0 ? pos + 1 : cats.length, 0, ac);
         }
