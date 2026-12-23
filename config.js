@@ -426,8 +426,115 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var card = t.closest(".ap-card"); if (!card || !t.files || !t.files.length) return;
     var fs = t.files; qsubir(card, fs); setTimeout(function () { try { t.value = ""; } catch (e) { /* nada */ } }, 0);
   }, true);
+  /* ===== ADMIN · CATALOGO: formulario completo de «Nuevo producto» (22 dic 2026) ===== */
+  function nqestilo() {
+    if (document.getElementById("crixo-admin2")) return;
+    var s = document.createElement("style"); s.id = "crixo-admin2";
+    s.textContent = ".qx-new label{display:block;font-weight:600;margin-top:10px}.qx-new input:not([type=checkbox]):not([type=file]),.qx-new select,.qx-new textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9d3ec;border-radius:10px;background:#fff}.qx-new textarea{min-height:84px;resize:vertical}.qx-new .nq-chk{display:flex;gap:8px;align-items:center;font-weight:600;margin-top:10px}.qx-new .nq-chk input{width:20px;height:20px}.qx-new .nq-go{margin-top:14px;width:100%}.qx-new .qx-th .qx-im{height:90px}";
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function nqcats() { return ((window.CRIXO2 && window.CRIXO2.categories) || []).filter(function (c) { return c && c.id && !c.link; }); }
+  function nqsubs(card) {
+    var id = card.querySelector(".nq-cat").value, c = nqcats().filter(function (x) { return x.id === id; })[0], sel = card.querySelector(".nq-sub");
+    sel.innerHTML = '<option value="">Sin subcategoría</option>' + ((c && c.subs) || []).filter(function (s) { return s && s[0] && String(s[0]).charAt(0) !== "_"; }).map(function (s) { return '<option value="' + qe(s[0]) + '">' + qe(s[1]) + "</option>"; }).join("");
+  }
+  function nqfotos(card) {
+    var box = card.querySelector(".nq-fotos"), fs = card._files || [], pick = card.querySelector(".nq-pick");
+    (card._urls || []).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); card._urls = [];
+    box.innerHTML = fs.map(function (f, i) {
+      var u = URL.createObjectURL(f); card._urls.push(u);
+      return '<div class="qx-th"><div class="qx-im"><img src="' + u + '" alt=""></div>' + (i === 0 ? '<span class="qx-pr">★ Principal</span>' : "") +
+        '<div class="qx-b">' + (i > 0 ? '<button type="button" data-n="left" data-i="' + i + '" aria-label="Mover antes">◀</button>' : "") + (i < fs.length - 1 ? '<button type="button" data-n="right" data-i="' + i + '" aria-label="Mover después">▶</button>' : "") + '<button type="button" class="qx-x" data-n="del" data-i="' + i + '" aria-label="Quitar">✕</button></div></div>';
+    }).join("");
+    pick.textContent = fs.length < 4 ? "+ Añadir foto (" + (4 - fs.length) + " libres)" : "Ya hay 4 fotos";
+    pick.disabled = fs.length >= 4;
+  }
+  function nqmsg(card, t, mala) { var m = card.querySelector(".qx-msg"); if (m) { m.textContent = t; m.style.color = mala ? "#b3261e" : "#0b7a35"; } }
+  function nqsubirFoto(id, blob) {
+    var api = window.CRIXO_API;
+    return fetch(api.base + "/products/" + encodeURIComponent(id) + "/photos", { method: "POST", headers: { authorization: "Bearer " + api.token(), "content-type": "image/jpeg" }, body: blob }).then(function (r) {
+      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { /* nada */ } if (!r.ok) throw new Error((j && j.mensaje) || "No se pudo subir la foto."); });
+    }, function () { throw new Error("No hay conexión con el servidor."); });
+  }
+  function nqenviar(card) {
+    if (card._busy) return;
+    var api = window.CRIXO_API, g = function (c) { var e = card.querySelector(c); return e ? e.value : ""; },
+      num = function (v) { var n = parseInt(String(v || "").replace(/[\s.,]/g, ""), 10); return isNaN(n) ? 0 : n; };
+    var name = g(".nq-name").trim(), category = g(".nq-cat"), price = num(g(".nq-price")), old = num(g(".nq-old"));
+    if (name.length < 2) return nqmsg(card, "Escribe el nombre del producto.", true);
+    if (!category) return nqmsg(card, "Elige la categoría.", true);
+    if (old && price && old <= price) return nqmsg(card, "El precio anterior debe ser mayor que el precio actual (o déjalo vacío).", true);
+    var inf = card.querySelector(".nq-inf").checked, stock = inf ? 999999 : num(g(".nq-stock"));
+    if (!inf && String(g(".nq-stock")).trim() === "") return nqmsg(card, "Escribe las unidades que hay (o marca «Stock ilimitado»).", true);
+    var sizes = []; g(".nq-sizes").split(",").forEach(function (z) { z = z.trim(); if (z && sizes.indexOf(z) < 0) sizes.push(z); });
+    if (sizes.length > 60) return nqmsg(card, "Máximo 60 tallas.", true);
+    var variants = sizes.length ? sizes.map(function (z) { return { options: { Talla: z }, stock: stock }; }) : [{ options: {}, stock: stock }];
+    var quiere = g(".nq-status") !== "borrador", canPub = card.getAttribute("data-pub") === "1";
+    var body = { name: name, category: category, kind: g(".nq-kind") || "normal", price: price, status: canPub ? (quiere ? "publicado" : "borrador") : (quiere ? "pendiente" : "borrador"), variants: variants };
+    var br = g(".nq-brand").trim(), sub = g(".nq-sub"), ds = g(".nq-desc").trim();
+    if (br) body.brand = br; if (sub) body.sub = sub; if (ds) body.description = ds; if (old) body.old_price = old;
+    if (card.getAttribute("data-cost") === "1" && g(".nq-cost").trim() !== "") body.cost = num(g(".nq-cost"));
+    var go = card.querySelector(".nq-go"), files = (card._files || []).slice();
+    card._busy = true; go.disabled = true; nqmsg(card, "Creando el producto…");
+    api.req("POST", "/products", body).then(function (r) {
+      var id = r && r.product && r.product.id, i = 0, fallos = "";
+      if (!id) throw new Error("El producto se creó, pero no pude leer su código. Mira el catálogo.");
+      var sig = function () {
+        if (i >= files.length) return;
+        nqmsg(card, "Producto creado. Subiendo foto " + (i + 1) + " de " + files.length + "…");
+        return qreducir(files[i]).then(function (b) { return nqsubirFoto(id, b); }).then(function () { i++; return sig(); });
+      };
+      return Promise.resolve(sig()).then(function () { return ""; }, function (e) { return "Producto creado, pero la foto " + (i + 1) + " falló: " + e.message + " Súbela desde su tarjeta más abajo."; }).then(function (aviso) {
+        nqmsg(card, aviso || (canPub && quiere ? "Listo: producto publicado en la tienda." : quiere ? "Listo: queda pendiente de que el administrador lo apruebe." : "Listo: producto guardado oculto (borrador)."), !!aviso);
+        setTimeout(function () { var t = document.querySelector('#apiPanel [data-p="tab"][data-t="catalog"]'); if (t) t.click(); }, aviso ? 4500 : 1400);
+      });
+    }).catch(function (e) { card._busy = false; go.disabled = false; nqmsg(card, (e && e.message) || "No se pudo crear el producto.", true); });
+  }
+  function qnuevo() {
+    var panel = document.getElementById("apiPanel"), api = window.CRIXO_API;
+    if (!panel || !api || !api.req) return;
+    var np = panel.querySelector("#np-name"); if (!np) return;
+    var orig = np.closest(".ap-card"); if (!orig || orig.getAttribute("data-qnew")) return;
+    var C = nqcats(); if (!C.length) return;
+    orig.setAttribute("data-qnew", "1"); orig.style.display = "none"; qestilo(); nqestilo();
+    var b = orig.querySelector('[data-p="newprod"]'), canPub = !!b && /y publicar/.test(b.textContent), canCost = !!orig.querySelector("#np-cost");
+    var card = document.createElement("div"); card.className = "ap-card qx-new"; card.setAttribute("data-pub", canPub ? "1" : "0"); card.setAttribute("data-cost", canCost ? "1" : "0"); card._files = [];
+    card.innerHTML = '<h3>Nuevo producto</h3>' +
+      '<label>Nombre<input class="nq-name" maxlength="120" placeholder="Ej. Nike Air Force 1 blancas"></label>' +
+      '<label>Marca (opcional)<input class="nq-brand" maxlength="60" placeholder="Ej. Nike, Samsung, Nivea"></label>' +
+      '<label>Categoría<select class="nq-cat">' + C.map(function (c) { return '<option value="' + qe(c.id) + '">' + qe(c.name) + "</option>"; }).join("") + "</select></label>" +
+      '<label>Subcategoría<select class="nq-sub"></select></label>' +
+      '<label>Tipo de producto<select class="nq-kind"><option value="normal">Normal (físico nuevo)</option><option value="digital">Digital (código o tarjeta)</option><option value="segunda-mano">Segunda mano</option><option value="iphone">iPhone</option></select></label>' +
+      '<label>Descripción (opcional)<textarea class="nq-desc" maxlength="3000" placeholder="Qué es, medidas, qué incluye, garantía…"></textarea></label>' +
+      '<div class="qx-row"><label>Precio (XAF)<input class="nq-price" inputmode="numeric" placeholder="Vacío = por confirmar"></label><label>Precio anterior (oferta)<input class="nq-old" inputmode="numeric" placeholder="Opcional"></label></div>' +
+      (canCost ? '<label>Coste (XAF) · solo lo ves tú<input class="nq-cost" inputmode="numeric" placeholder="Opcional"></label>' : "") +
+      '<label>Tallas separadas por coma (vacío si no tiene)<input class="nq-sizes" placeholder="S,M,L  ·  40,41,42"></label>' +
+      '<div class="qx-row"><label>Unidades (por talla, o en total)<input class="nq-stock" inputmode="numeric" value="1"></label></div>' +
+      '<label class="nq-chk"><input type="checkbox" class="nq-inf"> Stock ilimitado (no se agota)</label>' +
+      '<div class="qx-t">Fotos (hasta 4) · la primera es la principal</div><div class="qx-fotos nq-fotos"></div>' +
+      '<button type="button" class="qx-add nq-pick">+ Añadir foto (4 libres)</button><input class="nq-file" type="file" accept="image/*" multiple hidden>' +
+      '<label>Qué hacer al crearlo<select class="nq-status">' + (canPub ? '<option value="publicado">Publicarlo ya en la tienda</option><option value="borrador">Guardarlo oculto (borrador)</option>' : '<option value="pendiente">Enviarlo al administrador para aprobar</option><option value="borrador">Guardarlo oculto (borrador)</option>') + "</select></label>" +
+      '<button type="button" class="ap-b nq-go">Crear producto</button><div class="qx-msg" role="status"></div>' +
+      '<p class="qx-hint">Sin precio queda «por confirmar» y nadie puede comprarlo. Después puedes cambiar precio, fotos y stock en su tarjeta.</p>';
+    orig.parentNode.insertBefore(card, orig);
+    nqsubs(card); nqfotos(card);
+    card.querySelector(".nq-cat").addEventListener("change", function () { nqsubs(card); });
+    card.querySelector(".nq-inf").addEventListener("change", function (ev) { var s = card.querySelector(".nq-stock"); s.disabled = ev.target.checked; });
+    card.querySelector(".nq-file").addEventListener("change", function (ev) {
+      var fs = Array.prototype.slice.call(ev.target.files || []).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name || ""); });
+      card._files = (card._files || []).concat(fs).slice(0, 4); nqfotos(card); setTimeout(function () { try { ev.target.value = ""; } catch (e) { /* nada */ } }, 0);
+    });
+    card.addEventListener("click", function (ev) {
+      var t = ev.target && ev.target.closest && ev.target.closest("button"); if (!t || !card.contains(t)) return;
+      if (t.classList.contains("nq-pick")) { card.querySelector(".nq-file").click(); return; }
+      if (t.classList.contains("nq-go")) { nqenviar(card); return; }
+      var n = t.getAttribute("data-n"), i = parseInt(t.getAttribute("data-i"), 10), fs = card._files;
+      if (n === "del") fs.splice(i, 1); else if (n === "left" && i > 0) { var a = fs[i]; fs[i] = fs[i - 1]; fs[i - 1] = a; } else if (n === "right" && i < fs.length - 1) { var c = fs[i]; fs[i] = fs[i + 1]; fs[i + 1] = c; } else return;
+      nqfotos(card);
+    });
+  }
   var tm = null;
-  function programar() { if (tm) return; tm = setTimeout(function () { tm = null; arreglos(); try { adminCat(); } catch (e) { try { console.error("adminCat Error", e && e.message); } catch (x) { /* nada */ } } }, 80); }
+  function programar() { if (tm) return; tm = setTimeout(function () { tm = null; arreglos(); try { qnuevo(); } catch (e) { try { console.error("qnuevo Error", e && e.message); } catch (x) { /* nada */ } } try { adminCat(); } catch (e) { try { console.error("adminCat Error", e && e.message); } catch (x) { /* nada */ } } }, 80); }
   function iniciar() { estilo(); try { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* nada */ } window.addEventListener("hashchange", programar); arreglos(); }
   if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
 })();
