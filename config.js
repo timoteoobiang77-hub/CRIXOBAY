@@ -10,6 +10,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     get: function () { return v; },
     set: function (x) {
       try { var c = x.iphoneCfg = x.iphoneCfg || {}; OCULTOS.forEach(function (id) { c[id] = Object.assign({}, c[id], { h: 1 }); }); } catch (e) { /* nada */ }
+      try { if (x.contact) Object.defineProperty(x.contact, "whatsapp", { configurable: true, enumerable: true, get: function () { return window.__crixoWa ? window.__crixoWa() : "+240555690956"; }, set: function () { } }); } catch (e) { /* nada */ }
       try { /* fotos de las categorias (20 dic 2026) */
         var svg = function (s) { return "data:image/svg+xml," + encodeURIComponent(s); };
         var IMG = {
@@ -533,8 +534,74 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       nqfotos(card);
     });
   }
+  /* ---- Recepción del pedido (cliente y secretario) y WhatsApp por ciudad (23 dic 2026) ---- */
+  var WA = { "Malabo": "+240555690956", "Bata": "+240555554168" };
+  var RC = { orders: null, at: 0, busy: false, meDone: false };
+  function rcBase() { return String(((window.CRIXO_CONFIG || {}).apiBase) || "").replace(/\/+$/, ""); }
+  function rcTok() { try { return localStorage.getItem("crixo.api.token") || ""; } catch (e) { return ""; } }
+  function rcApi(m, p, b) {
+    var h = { "content-type": "application/json" }, t = rcTok(); if (t) h.authorization = "Bearer " + t;
+    return fetch(rcBase() + p, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }).then(function (r) {
+      return r.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (e) { /* nada */ } if (!r.ok) throw new Error((j && j.mensaje) || "No se pudo completar la operación."); return j; });
+    }, function () { throw new Error("No hay conexión con el servidor. Revisa tu internet."); });
+  }
+  function rcToast(m) { try { window.CRIXO_HOOK().j(m); } catch (e) { try { alert(m); } catch (x) { /* nada */ } } }
+  function rcCiudad() { try { return localStorage.getItem("crixo.city") || ""; } catch (e) { return ""; } }
+  window.__crixoWa = function () { return WA[rcCiudad()] || WA.Malabo; };
+  function rcMe() {
+    if (RC.meDone || !rcTok() || !rcBase()) return; RC.meDone = true;
+    rcApi("GET", "/me").then(function (r) { var c = r && r.user && r.user.city; if (c) { try { localStorage.setItem("crixo.city", c); } catch (e) { /* nada */ } } }).catch(function () { RC.meDone = false; });
+  }
+  function rcLista(cb) {
+    if (!rcTok() || !rcBase()) return; var n = Date.now();
+    if (RC.orders && n - RC.at < 5000) return cb(RC.orders); if (RC.busy) return; RC.busy = true;
+    rcApi("GET", "/orders").then(function (r) { RC.orders = (r && r.orders) || []; RC.at = Date.now(); RC.busy = false; cb(RC.orders); }).catch(function () { RC.busy = false; });
+  }
+  function rcEntregado(o) { return o && (o.status === "entregado" || o.status === "finalizado"); }
+  function qrecibo() {
+    rcMe();
+    if (!/^#\/pedidos/.test(location.hash)) return;
+    if (!document.querySelector("#view article.ord:not([data-qrc])")) return;
+    rcLista(function (lista) {
+      document.querySelectorAll("#view article.ord:not([data-qrc])").forEach(function (a) {
+        a.setAttribute("data-qrc", "1");
+        var m = /CRX-\d+/.exec(a.textContent || ""); if (!m) return;
+        var o = lista.filter(function (x) { return x.code === m[0]; })[0]; if (!o) return;
+        if (!o.received_at && !rcEntregado(o)) return;
+        var box = document.createElement("div"); box.className = "retb qrc";
+        box.innerHTML = o.received_at ? '<span class="pill ok">Recepción confirmada</span>' : '<button type="button" class="mini qrc-b" data-id="' + String(o.id).replace(/[^\w-]/g, "") + '">He recibido mi pedido</button>';
+        a.insertBefore(box, a.querySelector(".ord-f") || null);
+      });
+    });
+  }
+  function qrecPanel() {
+    var P = document.getElementById("apiPanel"); if (!P) return;
+    var back = P.querySelector('[data-p="orders-back"]'); if (!back) { var v = P.querySelector(".qrc-p"); if (v) v.remove(); return; }
+    var m = /CRX-\d+/.exec(P.textContent || ""); if (!m) return;
+    var ya = P.querySelector(".qrc-p"); if (ya && ya.getAttribute("data-code") === m[0]) return; if (ya) ya.remove();
+    var cod = m[0], marca = document.createElement("div"); marca.className = "ap-card qrc-p"; marca.setAttribute("data-code", cod); marca.style.display = "none";
+    var card = P.querySelector(".ap-card"); if (!card) return; card.parentNode.insertBefore(marca, card.nextSibling);
+    rcApi("GET", "/orders/" + encodeURIComponent(cod)).then(function (r) {
+      var o = r && r.order; if (!o || !marca.parentNode) return;
+      if (o.received_at) { var f = new Date(o.received_at).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); marca.innerHTML = '<h3>Recepción del pedido</h3><p>Confirmada el ' + f + ' por ' + (o.received_by === o.customer_id ? "el cliente" : "el equipo") + '.</p>'; marca.style.display = ""; }
+      else if (rcEntregado(o)) { marca.innerHTML = '<h3>Recepción del pedido</h3><p>El cliente aún no ha confirmado que lo recibió. Confírmalo tú solo si has comprobado que lo tiene.</p><button type="button" class="ap-b qrc-pb" data-id="' + String(o.id).replace(/[^\w-]/g, "") + '">Confirmar recepción</button>'; marca.style.display = ""; }
+    }).catch(function () { /* nada */ });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest(".qrc-b, .qrc-pb"); if (!b || b.disabled) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var staff = b.classList.contains("qrc-pb");
+    if (!window.confirm(staff ? "¿Confirmas que el cliente ya tiene su pedido? Quedará anotado con tu nombre." : "¿Confirmas que ya tienes tu pedido en las manos?")) return;
+    b.disabled = true;
+    rcApi("POST", "/orders/" + encodeURIComponent(b.getAttribute("data-id")) + "/received", {}).then(function () {
+      RC.orders = null; rcToast("Recepción confirmada. Gracias.");
+      var box = b.parentNode; if (staff) { box.innerHTML = '<h3>Recepción del pedido</h3><p>Confirmada ahora por el equipo.</p>'; } else { box.innerHTML = '<span class="pill ok">Recepción confirmada</span>'; }
+    }).catch(function (e) { b.disabled = false; rcToast(e.message || "No se pudo confirmar."); });
+  }, true);
+  (function () { var st = document.createElement("style"); st.textContent = '[data-act="ord-got"]{display:none!important}.qrc{margin-top:8px}.qrc-p h3{margin:0 0 6px}'; (document.head || document.documentElement).appendChild(st); })();
+
   var tm = null;
-  function programar() { if (tm) return; tm = setTimeout(function () { tm = null; arreglos(); try { qnuevo(); } catch (e) { try { console.error("qnuevo Error", e && e.message); } catch (x) { /* nada */ } } try { adminCat(); } catch (e) { try { console.error("adminCat Error", e && e.message); } catch (x) { /* nada */ } } }, 80); }
+  function programar() { if (tm) return; tm = setTimeout(function () { tm = null; arreglos(); try { qrecibo(); } catch (e) { try { console.error("qrecibo Error", e && e.message); } catch (x) { /* nada */ } } try { qrecPanel(); } catch (e) { try { console.error("qrecPanel Error", e && e.message); } catch (x) { /* nada */ } } try { qnuevo(); } catch (e) { try { console.error("qnuevo Error", e && e.message); } catch (x) { /* nada */ } } try { adminCat(); } catch (e) { try { console.error("adminCat Error", e && e.message); } catch (x) { /* nada */ } } }, 80); }
   function iniciar() { estilo(); try { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* nada */ } window.addEventListener("hashchange", programar); arreglos(); }
   if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
 })();
