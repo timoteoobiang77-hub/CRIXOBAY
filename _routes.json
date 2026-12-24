@@ -1,1 +1,1 @@
-{"version":1,"include":["/img/g/*"],"exclude":[]}
+{"version":1,"include":["/img/g/*","/config.js","/sw.js"],"exclude":[]}
