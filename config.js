@@ -848,7 +848,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
 })();
 
 /* === Fotos de categorias: esquinas redondeadas === */
-(function () { try { var s = document.createElement("style"); s.id = "cat-css"; s.textContent = ".cat-img img{border-radius:12px;object-fit:cover}.qc-bub img{width:100%;height:100%;object-fit:cover;border-radius:inherit}"; (document.head || document.documentElement).appendChild(s); } catch (e) { /* nada */ } })();
+(function () { try { var s = document.createElement("style"); s.id = "cat-css"; s.textContent = ".cat-img img{border-radius:12px;object-fit:cover}.qc-bub img{width:100%;height:100%;object-fit:cover;border-radius:inherit}.cat-img,.qc-bub{background:#fff!important}"; (document.head || document.documentElement).appendChild(s); } catch (e) { /* nada */ } })();
 
 /* === Portada: las 4 diapositivas usan las imagenes de CRIXOBAY tal cual === */
 (function () {
