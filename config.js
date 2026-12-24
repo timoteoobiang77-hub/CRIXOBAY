@@ -848,4 +848,28 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
 })();
 
 /* === Fotos de categorias: esquinas redondeadas === */
-(function () { try { var s = document.createElement("style"); s.id = "cat-css"; s.textContent = ".cat-img img{border-radius:12px;object-fit:cover}"; (document.head || document.documentElement).appendChild(s); } catch (e) { /* nada */ } })();
+(function () { try { var s = document.createElement("style"); s.id = "cat-css"; s.textContent = ".cat-img img{border-radius:12px;object-fit:cover}.qc-bub img{width:100%;height:100%;object-fit:cover;border-radius:inherit}"; (document.head || document.documentElement).appendChild(s); } catch (e) { /* nada */ } })();
+
+/* === Portada: las 4 diapositivas usan las imagenes de CRIXOBAY tal cual === */
+(function () {
+  "use strict";
+  var MAPA = { s1: ["categorias", "Todo lo que buscas, en un solo lugar. Ver categorías"], s2: ["equipaciones", "Tu camiseta con tu nombre. Ver equipaciones"], s3: ["juegos", "Funcionan en EG y España. Ver juegos y tarjetas"], s4: ["encargos", "Te lo traemos desde fuera. Hacer un encargo"] };
+  function css() {
+    if (document.getElementById("hero-css")) return;
+    var s = document.createElement("style"); s.id = "hero-css";
+    s.textContent = ".slide.slide-img{display:block;padding:0;min-height:0;aspect-ratio:16/9;background:#061540;position:relative}.slide.slide-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.hero:has(.slide-img) .dots{bottom:6px}.hero:has(.slide-img) .dots button{width:6px;height:6px}.hero:has(.slide-img) .dots button.on{width:18px}";
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function poner() {
+    try {
+      var t = document.getElementById("track"); if (!t) return;
+      Array.prototype.forEach.call(t.querySelectorAll("a.slide:not(.slide-img)"), function (a) {
+        var k = ["s1", "s2", "s3", "s4"].filter(function (c) { return a.classList.contains(c); })[0], m = k && MAPA[k]; if (!m) return;
+        css(); a.classList.add("slide-img"); a.setAttribute("aria-label", m[1]);
+        a.innerHTML = '<img src="img/g/hero-' + m[0] + '.webp" alt="' + m[1] + '" decoding="async"' + (k === "s1" ? "" : ' loading="lazy"') + ">";
+      });
+    } catch (e) { /* nada */ }
+  }
+  try { new MutationObserver(poner).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* nada */ }
+  poner();
+})();
