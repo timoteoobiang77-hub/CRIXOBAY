@@ -349,7 +349,9 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     return '<details class="qx-ed"' + (abierto ? " open" : "") + '><summary>Editar datos (nombre, descripción, sección)</summary>' +
       '<label>Nombre<input class="ed-name" maxlength="120" value="' + qe(p.name) + '"></label>' +
       '<label>Marca (opcional)<input class="ed-brand" maxlength="60" value="' + qe(p.brand || "") + '"></label>' +
-      '<label>Descripción<textarea class="ed-desc" maxlength="3000" placeholder="Qué es, qué incluye, garantía, ventajas…">' + qe(p.description || "") + "</textarea></label>" +
+      '<label>Descripción pública (la ve el cliente)<textarea class="ed-desc" maxlength="3000" placeholder="Qué es, qué incluye, garantía, ventajas…">' + qe(p.description || "") + "</textarea></label>" +
+      '<label>Nota interna (solo la ve el equipo, el cliente no)<textarea class="ed-nota" maxlength="1500" placeholder="Proveedor, dónde está, detalles para el equipo…">' + qe((p.extra && p.extra.nota_interna) || "") + "</textarea></label>" +
+      '<label>Vídeo del producto (enlace de YouTube o de un vídeo)<input class="ed-video" maxlength="400" inputmode="url" placeholder="https://…" value="' + qe((p.extra && p.extra.video) || "") + '"></label>' +
       '<label>Sección<select class="ed-cat">' + ops + "</select></label>" +
       '<label>Subsección<select class="ed-sub">' + edsubs(cat, p.sub || "") + "</select></label>" +
       '<button class="ap-b" data-q="datos">Guardar datos</button></details>';
@@ -357,15 +359,15 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function qpintar(card, p) {
     var imgs = (p.images || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); }), box = card.querySelector(".qx-box"), api = window.CRIXO_API;
     card.setAttribute("data-qid", p.id);
-    var abierto = !!(card.querySelector(".qx-box .qx-ed[open]"));
-    var h = '<div class="qx-row"><label>Precio (XAF)<input class="qx-pin" inputmode="numeric" placeholder="Sin precio" value="' + (p.price > 0 ? p.price : "") + '"></label><button class="ap-b" data-q="price">Guardar precio</button></div>' + qedit(p, abierto) +
-      '<div class="qx-t">Fotos (' + imgs.length + "/4) · la primera es la principal</div><div class=\"qx-fotos\">" +
+    var abierto = !!(card.querySelector(".qx-box .qx-ed[open]")), esAdmin = !api || !api.role || api.role() === "administrador", bloq = !esAdmin && p.status === "publicado" && p.price > 0;
+    var h = (bloq ? '<p class="qx-hint">🔒 Precio publicado: <b>' + p.price + ' XAF</b>. Ya solo el administrador puede cambiar el precio y las existencias.</p>' : '<div class="qx-row"><label>Precio (XAF)<input class="qx-pin" inputmode="numeric" placeholder="Sin precio" value="' + (p.price > 0 ? p.price : "") + '"></label><button class="ap-b" data-q="price">Guardar precio</button></div>' + (esAdmin ? "" : '<p class="qx-hint">Al guardar el precio, el administrador recibe un aviso. Después ya no podrás cambiarlo.</p>')) + qedit(p, abierto) +
+      '<div class="qx-t">Fotos (' + imgs.length + "/5) · la primera es la principal</div><div class=\"qx-fotos\">" +
       imgs.map(function (im, i) {
         return '<div class="qx-th" data-img="' + qe(im.id) + '"><div class="qx-im"><img src="' + qe(im.url) + '" alt=""></div>' + (i === 0 ? '<span class="qx-pr">★ Principal</span>' : '<div class="qx-b"><button data-q="main">★ Principal</button></div>') +
           '<div class="qx-b">' + (i > 0 ? '<button data-q="left" aria-label="Mover antes">◀</button>' : "") + (i < imgs.length - 1 ? '<button data-q="right" aria-label="Mover después">▶</button>' : "") + '<button class="qx-x" data-q="del">Quitar</button></div></div>';
       }).join("") + "</div>" +
-      (imgs.length < 4 ? '<button class="qx-add" data-q="pick">+ Añadir foto (' + (4 - imgs.length) + " libres)</button>" : '<p class="qx-hint">Ya tiene 4 fotos. Quita una para añadir otra.</p>') +
-      qstock(p) + '<input class="qx-file" type="file" accept="image/*" multiple hidden><button class="qx-borrar" data-q="borrar">Eliminar este producto</button><div class="qx-msg" role="status"></div>';
+      (imgs.length < 5 ? '<button class="qx-add" data-q="pick">+ Añadir foto (' + (5 - imgs.length) + " libres)</button>" : '<p class="qx-hint">Ya tiene 5 fotos. Quita una para añadir otra.</p>') +
+      (bloq ? "" : qstock(p)) + '<input class="qx-file" type="file" accept="image/*" multiple hidden>' + (bloq ? "" : '<button class="qx-borrar" data-q="borrar">Eliminar este producto</button>') + '<div class="qx-msg" role="status"></div>';
     if (!box) { box = document.createElement("div"); box.className = "qx-box"; var ref = card.querySelector(".ap-muted"); if (ref && ref.nextSibling) card.insertBefore(box, ref.nextSibling); else card.appendChild(box); }
     box.innerHTML = h;
   }
@@ -444,8 +446,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     });
   }
   function qsubir(card, files) {
-    var api = window.CRIXO_API, id = card.getAttribute("data-qid"), n = card.querySelectorAll(".qx-th").length, lista = Array.prototype.slice.call(files).slice(0, Math.max(0, 4 - n)), i = 0;
-    if (!lista.length) return qmsg(card, "Ya tiene 4 fotos. Quita una primero.", true);
+    var api = window.CRIXO_API, id = card.getAttribute("data-qid"), n = card.querySelectorAll(".qx-th").length, lista = Array.prototype.slice.call(files).slice(0, Math.max(0, 5 - n)), i = 0;
+    if (!lista.length) return qmsg(card, "Ya tiene 5 fotos. Quita una primero.", true);
     var sig = function () {
       if (i >= lista.length) return qrecargar(card).then(function () { qmsg(card, "Listo: foto guardada. Ya se ve en la tienda."); });
       qmsg(card, "Subiendo foto " + (i + 1) + " de " + lista.length + "…");
@@ -473,12 +475,14 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     }
     if (a === "pick") { var fi = card.querySelector(".qx-file"); if (fi) fi.click(); return; }
     if (a === "datos") {
-      var ed = b.closest(".qx-ed"), nom = ed.querySelector(".ed-name").value.trim(), br = ed.querySelector(".ed-brand").value.trim(), ds = ed.querySelector(".ed-desc").value.trim(), ct = ed.querySelector(".ed-cat").value, sb = ed.querySelector(".ed-sub").value;
+      var ed = b.closest(".qx-ed"), nom = ed.querySelector(".ed-name").value.trim(), br = ed.querySelector(".ed-brand").value.trim(), ds = ed.querySelector(".ed-desc").value.trim(), ct = ed.querySelector(".ed-cat").value, sb = ed.querySelector(".ed-sub").value, nt = (ed.querySelector(".ed-nota") || { value: "" }).value.trim(), vd = (ed.querySelector(".ed-video") || { value: "" }).value.trim();
+      if (vd && !/^https:\/\/[^\s]+$/i.test(vd)) return qmsg(card, "El enlace del vídeo debe empezar por https://", true);
+      var ex = Object.assign({}, (card._qp && card._qp.extra) || {}); if (nt) ex.nota_interna = nt; else delete ex.nota_interna; if (vd) ex.video = vd; else delete ex.video;
       if (nom.length < 2) return qmsg(card, "El nombre no puede estar vacío.", true);
       qmsg(card, "Guardando datos…");
-      return api.req("PATCH", "/products/" + id, { name: nom, brand: br || null, description: ds || null, category: ct, sub: sb || null }).then(function () {
+      return api.req("PATCH", "/products/" + id, { name: nom, brand: br || null, description: ds || null, category: ct, sub: sb || null, extra: ex }).then(function () {
         var tt = card.querySelector(".ap-row b"); if (tt) tt.textContent = nom;
-        if (card._qp) { card._qp.name = nom; card._qp.brand = br || null; card._qp.description = ds || null; card._qp.category = ct; card._qp.sub = sb || null; }
+        if (card._qp) { card._qp.name = nom; card._qp.brand = br || null; card._qp.description = ds || null; card._qp.category = ct; card._qp.sub = sb || null; card._qp.extra = ex; }
         qmsg(card, "Datos guardados. Ya se ven en la tienda."); qfiltrar();
       }).catch(function (e) { qmsg(card, e.message, true); });
     }
@@ -534,8 +538,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       return '<div class="qx-th"><div class="qx-im"><img src="' + u + '" alt=""></div>' + (i === 0 ? '<span class="qx-pr">★ Principal</span>' : "") +
         '<div class="qx-b">' + (i > 0 ? '<button type="button" data-n="left" data-i="' + i + '" aria-label="Mover antes">◀</button>' : "") + (i < fs.length - 1 ? '<button type="button" data-n="right" data-i="' + i + '" aria-label="Mover después">▶</button>' : "") + '<button type="button" class="qx-x" data-n="del" data-i="' + i + '" aria-label="Quitar">✕</button></div></div>';
     }).join("");
-    pick.textContent = fs.length < 4 ? "+ Añadir foto (" + (4 - fs.length) + " libres)" : "Ya hay 4 fotos";
-    pick.disabled = fs.length >= 4;
+    pick.textContent = fs.length < 5 ? "+ Añadir foto (" + (5 - fs.length) + " libres)" : "Ya hay 5 fotos";
+    pick.disabled = fs.length >= 5;
   }
   function nqmsg(card, t, mala) { var m = card.querySelector(".qx-msg"); if (m) { m.textContent = t; m.style.color = mala ? "#b3261e" : "#0b7a35"; } }
   function nqsubirFoto(id, blob) {
@@ -585,7 +589,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var orig = np.closest(".ap-card"); if (!orig || orig.getAttribute("data-qnew")) return;
     var C = nqcats(); if (!C.length) return;
     orig.setAttribute("data-qnew", "1"); orig.style.display = "none"; qestilo(); nqestilo();
-    var b = orig.querySelector('[data-p="newprod"]'), canPub = !!b && /y publicar/.test(b.textContent), canCost = !!orig.querySelector("#np-cost");
+    var b = orig.querySelector('[data-p="newprod"]'), canPub = true, canCost = !!orig.querySelector("#np-cost");
     var card = document.createElement("div"); card.className = "ap-card qx-new"; card.setAttribute("data-pub", canPub ? "1" : "0"); card.setAttribute("data-cost", canCost ? "1" : "0"); card._files = [];
     card.innerHTML = '<h3>Nuevo producto</h3>' +
       '<label>Nombre<input class="nq-name" maxlength="120" placeholder="Ej. Nike Air Force 1 blancas"></label>' +
@@ -599,9 +603,9 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       '<label>Tallas separadas por coma (vacío si no tiene)<input class="nq-sizes" placeholder="S,M,L  ·  40,41,42"></label>' +
       '<div class="qx-row"><label>Unidades (por talla, o en total)<input class="nq-stock" inputmode="numeric" value="1"></label></div>' +
       '<label class="nq-chk"><input type="checkbox" class="nq-inf"> Stock ilimitado (no se agota)</label>' +
-      '<div class="qx-t">Fotos (hasta 4) · la primera es la principal</div><div class="qx-fotos nq-fotos"></div>' +
-      '<button type="button" class="qx-add nq-pick">+ Añadir foto (4 libres)</button><input class="nq-file" type="file" accept="image/*" multiple hidden>' +
-      '<label>Qué hacer al crearlo<select class="nq-status">' + (canPub ? '<option value="publicado">Publicarlo ya en la tienda</option><option value="borrador">Guardarlo oculto (borrador)</option>' : '<option value="pendiente">Enviarlo al administrador para aprobar</option><option value="borrador">Guardarlo oculto (borrador)</option>') + "</select></label>" +
+      '<div class="qx-t">Fotos (hasta 5) · la primera es la principal</div><div class="qx-fotos nq-fotos"></div>' +
+      '<button type="button" class="qx-add nq-pick">+ Añadir foto (5 libres)</button><input class="nq-file" type="file" accept="image/*" multiple hidden>' +
+      '<label>Qué hacer al crearlo<select class="nq-status">' + (canPub ? '<option value="publicado">Publicarlo ya en la tienda</option><option value="borrador">Guardarlo oculto (borrador)</option>' : '<option value="publicado">Publicarlo ya en la tienda</option><option value="borrador">Guardarlo oculto (borrador)</option>') + "</select></label>" +
       '<button type="button" class="ap-b nq-go">Crear producto</button><div class="qx-msg" role="status"></div>' +
       '<p class="qx-hint">Sin precio queda «por confirmar» y nadie puede comprarlo. Después puedes cambiar precio, fotos y stock en su tarjeta.</p>';
     orig.parentNode.insertBefore(card, orig);
@@ -610,7 +614,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     card.querySelector(".nq-inf").addEventListener("change", function (ev) { var s = card.querySelector(".nq-stock"); s.disabled = ev.target.checked; });
     card.querySelector(".nq-file").addEventListener("change", function (ev) {
       var fs = Array.prototype.slice.call(ev.target.files || []).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name || ""); });
-      card._files = (card._files || []).concat(fs).slice(0, 4); nqfotos(card); setTimeout(function () { try { ev.target.value = ""; } catch (e) { /* nada */ } }, 0);
+      card._files = (card._files || []).concat(fs).slice(0, 5); nqfotos(card); setTimeout(function () { try { ev.target.value = ""; } catch (e) { /* nada */ } }, 0);
     });
     card.addEventListener("click", function (ev) {
       var t = ev.target && ev.target.closest && ev.target.closest("button"); if (!t || !card.contains(t)) return;
@@ -872,4 +876,105 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   }
   try { new MutationObserver(poner).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* nada */ }
   poner();
+})();
+
+/* === Producto: aviso de juegos digitales, opiniones, vídeo y fotos que cambian cada 2 s === */
+(function () {
+  "use strict";
+  var memo = {}, rot = {}, nuevo = { stars: 0 };
+  function api() { var a = window.CRIXO_API; return a && a.on && a.req ? a : null; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function lista() { var ps = null; try { ps = window.CRIXO2 && window.CRIXO2.products; } catch (e) { ps = null; } return ps ? Array.prototype.slice.call(ps) : []; }
+  function prod(id) { var l = lista(), i; for (i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i]; return null; }
+  function estrellas(n) { var r = Math.max(0, Math.min(5, Math.round(n))); return "★★★★★".slice(0, r) + "☆☆☆☆☆".slice(0, 5 - r); }
+  function css() {
+    if (document.getElementById("px-css")) return;
+    var s = document.createElement("style"); s.id = "px-css";
+    s.textContent = ".px-dig{margin:14px 0;padding:14px;border-radius:14px;background:#eef4ff;border:1px solid #c9dafc;color:#0b1b3f;font-size:14px;line-height:1.45}.px-dig b{display:block;margin-bottom:4px;font-size:15px}.px-dig p{margin:6px 0 0}.px-rv{margin-top:18px}.px-rv h3{margin:0 0 8px}.px-sum{display:flex;align-items:center;gap:10px;margin-bottom:10px}.px-big{font-size:30px;font-weight:800}.px-st{color:#f5a623;letter-spacing:1px}.px-item{padding:10px 0;border-top:1px solid #e3e8f4}.px-item small{color:#5b6785}.px-item p{margin:4px 0 0}.px-form{padding:12px;border:1px solid #d7deef;border-radius:14px;background:#f7faff;margin-bottom:10px}.px-pick button{font-size:30px;line-height:1;background:none;border:0;padding:2px 4px;color:#c3cbe0}.px-pick button.on{color:#f5a623}.px-form textarea{width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border:1px solid #cdd6ee;border-radius:10px;min-height:70px;font:inherit}.px-send{width:100%;padding:12px;border:0;border-radius:12px;background:#0a3fa0;color:#fff;font-weight:800;font-size:15px}.px-send:disabled{opacity:.5}.px-msg{font-size:13px;margin-top:6px}.px-vid{margin-top:12px}.px-vid iframe,.px-vid video{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}";
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function embed(u) {
+    var m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/))([A-Za-z0-9_-]{6,15})/.exec(u);
+    if (m) return '<iframe src="https://www.youtube-nocookie.com/embed/' + m[1] + '" title="Vídeo del producto" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    if (/^https:\/\/[^\s]+\.(mp4|webm|mov)(\?[^\s]*)?$/i.test(u)) return '<video controls playsinline preload="metadata" src="' + esc(u) + '"></video>';
+    return '<a href="' + esc(u) + '" target="_blank" rel="noopener">Ver el vídeo del producto</a>';
+  }
+  function aviso() {
+    return '<div class="px-dig"><b>🎮 Juego digital con código de canjeo</b>Esto no es un juego físico: recibes un código para canjear en tu consola y descargarlo al momento. Sin esperar envíos y sin discos que se rayen o se pierdan.<p>Indica la región de tu consola al pedir (por ejemplo EU o USA) y te confirmamos por WhatsApp que el código es el correcto antes de que pagues.</p><p>Como cada código es único y se activa al canjearlo, no admitimos devoluciones una vez entregado. Por eso, si tienes cualquier duda, escríbenos antes y te ayudamos encantados.</p></div>';
+  }
+  function pintaOpiniones(box, id, d) {
+    var rs = d.reviews || [], n = rs.length, avg = n ? rs.reduce(function (t, r) { return t + (+r.stars || 0); }, 0) / n : 0;
+    var sum = box.querySelector(".px-sum"), list = box.querySelector(".px-list");
+    sum.innerHTML = n ? '<span class="px-big">' + (Math.round(avg * 10) / 10) + '</span><span class="px-st">' + estrellas(avg) + "</span><small>" + n + (n === 1 ? " opinión" : " opiniones") + "</small>" : "<small>Todavía no hay opiniones. ¡Sé el primero en opinar cuando recibas tu pedido!</small>";
+    list.innerHTML = rs.map(function (r) {
+      var f = r.created_at ? new Date(r.created_at).toLocaleDateString("es-ES") : "";
+      return '<article class="px-item"><b>' + esc(r.name || "Cliente") + '</b> <span class="px-st">' + estrellas(r.stars) + "</span> <small>" + esc(f) + "</small>" + (r.body ? "<p>" + esc(r.body) + "</p>" : "") + "</article>";
+    }).join("");
+  }
+  function cargaOpiniones(box, id) {
+    var a = api(); if (!a) return;
+    a.req("GET", "/products/" + encodeURIComponent(id) + "/reviews").then(function (d) { memo["r" + id] = d; pintaOpiniones(box, id, d || {}); }).catch(function () { /* nada */ });
+    var tok = ""; try { tok = localStorage.getItem("crixo.api.token") || ""; } catch (e) { tok = ""; }
+    if (!tok) return;
+    a.req("GET", "/products/" + encodeURIComponent(id) + "/my-review").then(function (m) {
+      var f = box.querySelector(".px-form"); if (!f || !m) return;
+      if (!m.can) { f.innerHTML = '<small>Solo pueden opinar los clientes que ya han recibido este producto.</small>'; return; }
+      nuevo.stars = (m.mine && m.mine.stars) || 0;
+      f.innerHTML = "<b>" + (m.mine ? "Cambia tu opinión" : "Cuéntanos qué tal fue") + '</b><div class="px-pick">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-px="s" data-n="' + i + '" class="' + (i <= nuevo.stars ? "on" : "") + '" aria-label="' + i + ' estrellas">★</button>'; }).join("") + '</div><textarea class="px-txt" maxlength="600" placeholder="Tu opinión (opcional)">' + esc((m.mine && m.mine.body) || "") + '</textarea><button type="button" class="px-send" data-px="send" data-id="' + esc(id) + '">Publicar mi opinión</button><div class="px-msg" role="status"></div>';
+    }).catch(function () { /* nada */ });
+  }
+  function pagina() {
+    try {
+      var info = document.querySelector(".pdp-info"); if (!info || info.getAttribute("data-px")) return;
+      var m = /^#\/producto\/([^/?]+)/.exec(location.hash || ""); if (!m) return;
+      var id = decodeURIComponent(m[1]), p = prod(id), a = api(); info.setAttribute("data-px", "1"); css();
+      if (p && p.cat === "juegos") { var dl = info.querySelector(".dl"), w = document.createElement("div"); w.innerHTML = aviso(); if (dl) info.insertBefore(w.firstChild, dl); else info.appendChild(w.firstChild); }
+      if (!a || !p || !p.api) return;
+      var box = document.createElement("section"); box.className = "px-rv sec"; box.innerHTML = '<h3>Opiniones de clientes</h3><div class="px-sum"><small>Cargando…</small></div><div class="px-form"></div><div class="px-list"></div>';
+      info.appendChild(box); if (memo["r" + id]) pintaOpiniones(box, id, memo["r" + id]); cargaOpiniones(box, id);
+      a.req("GET", "/products/" + encodeURIComponent(id) + "/video").then(function (d) {
+        if (!d || !d.video) return; var med = document.querySelector(".pdp-media"); if (!med || med.querySelector(".px-vid")) return;
+        var v = document.createElement("div"); v.className = "px-vid"; v.innerHTML = embed(d.video); med.appendChild(v);
+      }).catch(function () { /* nada */ });
+    } catch (e) { /* nada */ }
+  }
+  var pend = 0;
+  try { new MutationObserver(function () { if (pend) return; pend = 1; (window.requestAnimationFrame || setTimeout)(function () { pend = 0; pagina(); }); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* nada */ }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest("[data-px]") : null; if (!t) return;
+    var box = t.closest(".px-form"); if (!box) return;
+    if (t.getAttribute("data-px") === "s") { nuevo.stars = +t.getAttribute("data-n") || 0; Array.prototype.forEach.call(box.querySelectorAll(".px-pick button"), function (b) { b.classList.toggle("on", (+b.getAttribute("data-n")) <= nuevo.stars); }); return; }
+    if (t.getAttribute("data-px") === "send") {
+      var msg = box.querySelector(".px-msg"), id = t.getAttribute("data-id"), a = api();
+      if (!nuevo.stars) { msg.textContent = "Elige de 1 a 5 estrellas."; msg.style.color = "#b3261e"; return; }
+      t.disabled = true; msg.textContent = "Publicando…"; msg.style.color = "#5b6785";
+      a.req("POST", "/products/" + encodeURIComponent(id) + "/reviews", { stars: nuevo.stars, body: (box.querySelector(".px-txt").value || "").trim() || null }).then(function () {
+        msg.textContent = "¡Gracias! Tu opinión ya está publicada."; msg.style.color = "#0b7a35"; t.disabled = false;
+        var rv = document.querySelector(".px-rv"); if (rv) a.req("GET", "/products/" + encodeURIComponent(id) + "/reviews").then(function (d) { pintaOpiniones(rv, id, d || {}); });
+      }).catch(function (e) { t.disabled = false; msg.textContent = (e && e.message) || "No se pudo publicar."; msg.style.color = "#b3261e"; });
+    }
+  });
+  // fotos de los juegos: cambian solas cada 2 segundos (tarjetas y ficha)
+  setInterval(function () {
+    try {
+      if (document.hidden) return;
+      var ps = lista(), mapa = {}; ps.forEach(function (p) { if (p && p.cat === "juegos") mapa[p.id] = p; });
+      Array.prototype.forEach.call(document.querySelectorAll('article.card a.card-img[href^="#/producto/"]'), function (a) {
+        var id = a.getAttribute("href").slice(11), p = mapa[id]; if (!p) return;
+        var todas = [p.img].concat(p.imgs || []).filter(Boolean); if (todas.length < 2) return;
+        var im = a.querySelector("img"); if (!im) return;
+        rot[id] = ((rot[id] || 0) + 1) % todas.length; im.src = todas[rot[id]];
+      });
+      if (/^#\/producto\//.test(location.hash)) {
+        var id2 = decodeURIComponent(location.hash.slice(11)), p2 = mapa[id2];
+        if (p2) {
+          var t2 = [p2.img].concat(p2.imgs || []).filter(Boolean), mi = document.querySelector(".pdp-img img");
+          if (mi && t2.length > 1) {
+            var k2 = "pg" + id2; rot[k2] = ((rot[k2] || 0) + 1) % t2.length; mi.src = t2[rot[k2]];
+            Array.prototype.forEach.call(document.querySelectorAll("#carH .th"), function (th, n) { th.classList.toggle("on", n === rot[k2]); });
+          }
+        }
+      }
+    } catch (e) { /* nada */ }
+  }, 2000);
 })();
