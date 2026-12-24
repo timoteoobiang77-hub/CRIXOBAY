@@ -14,14 +14,15 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       try { /* fotos de las categorias (20 dic 2026) */
         var svg = function (s) { return "data:image/svg+xml," + encodeURIComponent(s); };
         var IMG = {
-          "moda": "img/jordan4-military-black-1.webp",
-          "equipaciones": svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#eaf1ff'/><path d='M34 18l-20 10 6 16 10-4v42h40V40l10 4 6-16-20-10c-2 6-8 9-16 9s-14-3-16-9z' fill='#1257e0'/><path d='M40 52h20M50 52v16' stroke='#fff' stroke-width='4' stroke-linecap='round' fill='none'/></svg>"),
-          "belleza": "img/g/nivea-body-lotion-400-ml-100-ml-gratis-1.webp",
-          "electronica": "img/g/airpods-pro-1.webp",
-          "juegos": "img/g/marvel-s-spider-man-miles-morales-ps5-1.webp",
-          "segunda-mano": svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#e9f8f1'/><path d='M18 52 50 20h30v30L48 82z' fill='#12a36e'/><circle cx='66' cy='34' r='6' fill='#fff'/><path d='M30 56l14 14' stroke='#fff' stroke-width='4' stroke-linecap='round'/></svg>")
+          "moda": "img/g/cat-moda.webp",
+          "equipaciones": "img/g/cat-equipaciones.webp",
+          "belleza": "img/g/cat-belleza.webp",
+          "electronica": "img/g/cat-electronica.webp",
+          "juegos": "img/g/cat-juegos.webp",
+          "encargos": "img/g/cat-encargos.webp",
+          "segunda-mano": "img/g/cat-segunda-mano.webp"
         };
-        (x.categories || []).forEach(function (k) { if (IMG[k.id] && !k.img) k.img = IMG[k.id]; });
+        (x.categories || []).forEach(function (k) { if (IMG[k.id]) k.img = IMG[k.id]; });
       } catch (e) { /* nada */ }
       try { /* subcategoria «iPhone» -> «Moviles» (solo el nombre; el codigo interno sigue igual) y categoria nueva «Accesorios» (21 dic 2026) */
         var cats = x.categories || [], el = cats.filter(function (k) { return k.id === "electronica"; })[0];
@@ -30,7 +31,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
           var base = cats.filter(function (k) { return k.id === "electronica"; })[0] || cats[0] || {};
           var ac = { id: "accesorios", name: "Accesorios", icon: base.icon || "bolt", blurb: "Pelucas, extensiones, fundas, cargadores y m\u00e1s.", subs: [["pelucas", "Pelucas para mujeres"]],
             img: "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fff4e5'/><rect x='34' y='14' width='32' height='60' rx='8' fill='#f59e0b'/><rect x='40' y='22' width='20' height='36' rx='3' fill='#fff'/><path d='M50 74v10M42 88h16' stroke='#b45309' stroke-width='5' stroke-linecap='round'/></svg>") };
-          ac.img = "img/g/peluca-liso-10-1.webp";
+          ac.img = "img/g/cat-accesorios.webp";
           var pos = cats.map(function (k) { return k.id; }).indexOf("electronica");
           cats.splice(pos >= 0 ? pos + 1 : cats.length, 0, ac);
         }
@@ -364,7 +365,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
           '<div class="qx-b">' + (i > 0 ? '<button data-q="left" aria-label="Mover antes">◀</button>' : "") + (i < imgs.length - 1 ? '<button data-q="right" aria-label="Mover después">▶</button>' : "") + '<button class="qx-x" data-q="del">Quitar</button></div></div>';
       }).join("") + "</div>" +
       (imgs.length < 4 ? '<button class="qx-add" data-q="pick">+ Añadir foto (' + (4 - imgs.length) + " libres)</button>" : '<p class="qx-hint">Ya tiene 4 fotos. Quita una para añadir otra.</p>') +
-      qstock(p) + '<input class="qx-file" type="file" accept="image/*" multiple hidden><div class="qx-msg" role="status"></div>';
+      qstock(p) + '<input class="qx-file" type="file" accept="image/*" multiple hidden><button class="qx-borrar" data-q="borrar">Eliminar este producto</button><div class="qx-msg" role="status"></div>';
     if (!box) { box = document.createElement("div"); box.className = "qx-box"; var ref = card.querySelector(".ap-muted"); if (ref && ref.nextSibling) card.insertBefore(box, ref.nextSibling); else card.appendChild(box); }
     box.innerHTML = h;
   }
@@ -379,7 +380,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function qstyle3() {
     if (document.getElementById("crixo-admin3")) return;
     var s = document.createElement("style"); s.id = "crixo-admin3";
-    s.textContent = ".qx-sb{position:sticky;top:0;z-index:5;margin:10px 0;padding:10px;border:1px solid #c9d3ec;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(20,40,90,.08)}.qx-sb input,.qx-sb select{width:100%;box-sizing:border-box;font:inherit;padding:11px;border:1px solid #c9d3ec;border-radius:10px;background:#fff}.qx-sb select{margin-top:8px}.qx-cnt{margin-top:6px;font-size:13px;color:#5a6b8c}.qx-ed{margin:10px 0;border:1px solid #d5def5;border-radius:12px;padding:6px 10px;background:#fff}.qx-ed summary{font-weight:700;cursor:pointer;padding:6px 0}.qx-ed label{display:block;font-weight:600;margin-top:10px}.qx-ed input,.qx-ed select,.qx-ed textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9d3ec;border-radius:10px;background:#fff}.qx-ed textarea{min-height:110px;resize:vertical}.qx-ed .ap-b{margin-top:12px;width:100%}.ap-card.qx-off{display:none!important}";
+    s.textContent = ".qx-borrar{display:block;width:100%;margin:12px 0 4px;padding:11px;border:1px solid #e3b4b0;border-radius:12px;background:#fff5f4;color:#b3261e;font-weight:800;font-size:14px}.qx-borrar:disabled{opacity:.5}.qx-sb{position:sticky;top:0;z-index:5;margin:10px 0;padding:10px;border:1px solid #c9d3ec;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(20,40,90,.08)}.qx-sb input,.qx-sb select{width:100%;box-sizing:border-box;font:inherit;padding:11px;border:1px solid #c9d3ec;border-radius:10px;background:#fff}.qx-sb select{margin-top:8px}.qx-cnt{margin-top:6px;font-size:13px;color:#5a6b8c}.qx-ed{margin:10px 0;border:1px solid #d5def5;border-radius:12px;padding:6px 10px;background:#fff}.qx-ed summary{font-weight:700;cursor:pointer;padding:6px 0}.qx-ed label{display:block;font-weight:600;margin-top:10px}.qx-ed input,.qx-ed select,.qx-ed textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9d3ec;border-radius:10px;background:#fff}.qx-ed textarea{min-height:110px;resize:vertical}.qx-ed .ap-b{margin-top:12px;width:100%}.ap-card.qx-off{display:none!important}";
     (document.head || document.documentElement).appendChild(s);
   }
   function qbuscador(panel, primera) {
@@ -460,6 +461,16 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var a = b.getAttribute("data-q"), id = card.getAttribute("data-qid"), th = b.closest(".qx-th"), ids = Array.prototype.map.call(card.querySelectorAll(".qx-th"), function (t) { return t.getAttribute("data-img"); });
     var ordenar = function (nuevo) { qmsg(card, "Guardando orden…"); return api.req("PUT", "/products/" + id + "/images/order", { ids: nuevo }).then(function () { return qrecargar(card); }).then(function () { qmsg(card, "Orden guardado."); }).catch(function (e) { qmsg(card, e.message, true); }); };
     if (a === "vminus" || a === "vplus" || a === "vfix") { var fila = b.closest(".qx-st"); if (fila) qmover(card, fila, a); return; }
+    if (a === "borrar") {
+      var nombre = (card._qp && card._qp.name) || "este producto";
+      if (!window.confirm("¿Eliminar «" + nombre + "»?\n\nSe borrará con sus fotos y no se puede deshacer. Si ya se ha vendido alguna vez, solo se ocultará de la tienda.")) return;
+      b.disabled = true; qmsg(card, "Eliminando…");
+      return api.req("DELETE", "/products/" + id).then(function (r) {
+        if (r && r.hidden) { b.disabled = false; qmsg(card, r.message || "Se ha ocultado de la tienda."); return; }
+        if (card.parentNode) card.parentNode.removeChild(card);
+        try { qfiltrar(); } catch (e) { /* nada */ }
+      }).catch(function (e) { b.disabled = false; qmsg(card, e.message || "No se pudo eliminar.", true); });
+    }
     if (a === "pick") { var fi = card.querySelector(".qx-file"); if (fi) fi.click(); return; }
     if (a === "datos") {
       var ed = b.closest(".qx-ed"), nom = ed.querySelector(".ed-name").value.trim(), br = ed.querySelector(".ed-brand").value.trim(), ds = ed.querySelector(".ed-desc").value.trim(), ct = ed.querySelector(".ed-cat").value, sb = ed.querySelector(".ed-sub").value;
@@ -788,3 +799,53 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     }
   } catch (e) { /* nada */ }
 })();
+
+/* === Sugerencias de búsqueda con foto bajo la barra de la tienda === */
+(function () {
+  "use strict";
+  var tm = null;
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function css() {
+    if (document.getElementById("qs-css")) return;
+    var s = document.createElement("style"); s.id = "qs-css";
+    s.textContent = ".qs-sug{position:fixed;left:12px;right:12px;top:72px;max-width:640px;margin:0 auto;background:#fff;color:#0b1b3f;border:1px solid #d7deef;border-radius:16px;box-shadow:0 14px 34px rgba(10,30,90,.2);z-index:70;overflow:hidden;max-height:70vh;overflow-y:auto}.qs-sug[hidden]{display:none}.qs-it{display:flex;align-items:center;gap:12px;padding:9px 12px;text-decoration:none;color:inherit;border-bottom:1px solid #eef1f8}.qs-it:active,.qs-it:hover{background:#f2f6ff}.qs-im{flex:0 0 46px;width:46px;height:46px;border-radius:10px;background:#eef1f8;overflow:hidden}.qs-im img{width:100%;height:100%;object-fit:cover;display:block}.qs-tx{min-width:0;flex:1}.qs-nm{font-size:14px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.qs-sb{font-size:12px;color:#5b6785;margin-top:2px}.qs-all{display:block;padding:12px;text-align:center;font-weight:800;font-size:13px;color:#0a3fa0;text-decoration:none;background:#f7faff}";
+    document.head.appendChild(s);
+  }
+  function caja() {
+    var f = document.getElementById("sform"); if (!f) return null;
+    var c = document.getElementById("qs-sug");
+    if (!c || c.parentNode !== f) { if (c && c.parentNode) c.parentNode.removeChild(c); c = document.createElement("div"); c.id = "qs-sug"; c.className = "qs-sug"; c.hidden = true; c.setAttribute("role", "listbox"); f.appendChild(c); }
+    return c;
+  }
+  function colocar(c) { var f = document.getElementById("sform"); if (!f) return; var r = f.getBoundingClientRect(); c.style.top = Math.round(r.bottom + 6) + "px"; }
+  function ocultar() { var c = document.getElementById("qs-sug"); if (c) c.hidden = true; }
+  function precio(p) { var n = Number(p.price) || 0; return n > 0 ? n.toLocaleString("es-ES").replace(/,/g, ".") + " XAF" : "Precio por confirmar"; }
+  function pintar(q) {
+    var c = caja(); if (!c) return;
+    q = (q || "").trim();
+    if (q.length < 2) { c.hidden = true; c.innerHTML = ""; return; }
+    var QS = window.__crixoQS, ps, res = [];
+    try { ps = window.CRIXO2 && window.CRIXO2.products; res = QS && ps ? QS.buscar(Array.prototype.slice.call(ps), q) : []; } catch (e) { res = []; }
+    if (!res.length) { c.innerHTML = '<div class="qs-it" style="cursor:default"><div class="qs-tx"><div class="qs-nm">Sin resultados para «' + esc(q) + '»</div><div class="qs-sb">Prueba con otra palabra o pídenoslo por WhatsApp.</div></div></div>'; colocar(c); c.hidden = false; return; }
+    c.innerHTML = res.slice(0, 6).map(function (p) {
+      return '<a class="qs-it" role="option" href="#/producto/' + esc(p.id) + '"><span class="qs-im">' + (p.img ? '<img src="' + esc(p.img) + '" alt="" loading="lazy">' : "") + '</span><span class="qs-tx"><span class="qs-nm">' + esc(p.name) + '</span><span class="qs-sb">' + esc(precio(p)) + '</span></span></a>';
+    }).join("") + '<a class="qs-all" href="#/buscar/' + encodeURIComponent(q) + '">' + (res.length > 6 ? "Ver los " + res.length + " resultados" : "Ver todos los resultados") + '</a>';
+    colocar(c); c.hidden = false;
+  }
+  document.addEventListener("input", function (ev) {
+    var t = ev.target; if (!t || t.id !== "q") return;
+    css(); clearTimeout(tm); tm = setTimeout(function () { try { pintar(t.value); } catch (e) { /* nada */ } }, 90);
+  });
+  document.addEventListener("focusin", function (ev) { var t = ev.target; if (t && t.id === "q" && t.value && t.value.trim().length >= 2) { css(); try { pintar(t.value); } catch (e) { /* nada */ } } });
+  document.addEventListener("click", function (ev) {
+    var t = ev.target; if (!t || !t.closest) return;
+    if (t.closest("#qs-sug a")) { ocultar(); var q = document.getElementById("q"); if (q) q.blur(); return; }
+    if (!t.closest("#sform")) ocultar();
+  });
+  document.addEventListener("submit", function (ev) { if (ev.target && ev.target.id === "sform") ocultar(); }, true);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") ocultar(); });
+  window.addEventListener("hashchange", ocultar);
+})();
+
+/* === Fotos de categorias: esquinas redondeadas === */
+(function () { try { var s = document.createElement("style"); s.id = "cat-css"; s.textContent = ".cat-img img{border-radius:12px;object-fit:cover}"; (document.head || document.documentElement).appendChild(s); } catch (e) { /* nada */ } })();

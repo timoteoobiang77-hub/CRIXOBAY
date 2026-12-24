@@ -1,6 +1,6 @@
 /* CRIXO · service worker mínimo. Guarda SOLO la cáscara de la tienda para que abra rápido y muestre un aviso sin internet.
    NUNCA guarda respuestas de la API (pedidos, pagos, contratos): eso siempre va al servidor. */
-const V = 'crixo-shell-v13', SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
+const V = 'crixo-shell-v15', SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
