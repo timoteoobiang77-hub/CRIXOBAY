@@ -346,7 +346,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function qedit(p, abierto) {
     var cs = nqcats(), cat = p.category || "", ops = cs.map(function (c) { return '<option value="' + qe(c.id) + '"' + (c.id === cat ? " selected" : "") + ">" + qe(c.name) + "</option>"; }).join("");
     if (cat && !cs.some(function (c) { return c.id === cat; })) ops = '<option value="' + qe(cat) + '" selected>' + qe(cat) + "</option>" + ops;
-    return '<details class="qx-ed"' + (abierto ? " open" : "") + '><summary>Editar datos (nombre, descripción, sección)</summary>' +
+    return '<details class="qx-ed"' + (abierto ? " open" : "") + '><summary>✏️ Editar: datos, descripción, 📺 vídeo y ⭐ valoraciones</summary>' +
       '<label>Nombre<input class="ed-name" maxlength="120" value="' + qe(p.name) + '"></label>' +
       '<label>Marca (opcional)<input class="ed-brand" maxlength="60" value="' + qe(p.brand || "") + '"></label>' +
       '<label>Descripción pública (la ve el cliente)<textarea class="ed-desc" maxlength="3000" placeholder="Qué es, qué incluye, garantía, ventajas…">' + qe(p.description || "") + "</textarea></label>" +
@@ -354,7 +354,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       '<label>Vídeo del producto (enlace de YouTube o de un vídeo)<input class="ed-video" maxlength="400" inputmode="url" placeholder="https://…" value="' + qe((p.extra && p.extra.video) || "") + '"></label>' +
       '<label>Sección<select class="ed-cat">' + ops + "</select></label>" +
       '<label>Subsección<select class="ed-sub">' + edsubs(cat, p.sub || "") + "</select></label>" +
-      '<button class="ap-b" data-q="datos">Guardar datos</button></details>';
+      '<button class="ap-b" data-q="datos">Guardar datos</button>' +
+      '<div class="qx-val"><button type="button" class="ap-b" data-q="valoraciones" style="background:#555">⭐ Ver valoraciones de este producto</button><div class="qx-vl"></div></div></details>';
   }
   function qpintar(card, p) {
     var imgs = (p.images || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); }), box = card.querySelector(".qx-box"), api = window.CRIXO_API;
@@ -473,6 +474,14 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
         try { qfiltrar(); } catch (e) { /* nada */ }
       }).catch(function (e) { b.disabled = false; qmsg(card, e.message || "No se pudo eliminar.", true); });
     }
+    if (a === "valoraciones") {
+      var vl = b.parentNode.querySelector(".qx-vl"); vl.textContent = "Cargando…";
+      api.req("GET", "/products/" + encodeURIComponent(card.getAttribute("data-qid")) + "/reviews").then(function (d) {
+        var rs = (d && d.reviews) || [], n = rs.length, avg = n ? rs.reduce(function (t, r) { return t + (+r.stars || 0); }, 0) / n : 0;
+        vl.innerHTML = n ? '<p><b>' + avg.toFixed(1) + ' ★</b> · ' + n + ' valoración' + (n === 1 ? "" : "es") + '</p>' + rs.map(function (r) { return '<div style="border-top:1px solid #ddd;padding:6px 0"><b>' + "★".repeat(+r.stars || 0) + "☆".repeat(5 - (+r.stars || 0)) + "</b> " + qe(r.name || "Cliente") + (r.body ? "<br>" + qe(r.body) : "") + "</div>"; }).join("") : "<p>Todavía no hay valoraciones. Solo pueden valorar los clientes que recibieron el producto.</p>";
+      }).catch(function (e) { vl.textContent = e.message || "No se pudo cargar."; });
+      return;
+    }
     if (a === "pick") { var fi = card.querySelector(".qx-file"); if (fi) fi.click(); return; }
     if (a === "datos") {
       var ed = b.closest(".qx-ed"), nom = ed.querySelector(".ed-name").value.trim(), br = ed.querySelector(".ed-brand").value.trim(), ds = ed.querySelector(".ed-desc").value.trim(), ct = ed.querySelector(".ed-cat").value, sb = ed.querySelector(".ed-sub").value, nt = (ed.querySelector(".ed-nota") || { value: "" }).value.trim(), vd = (ed.querySelector(".ed-video") || { value: "" }).value.trim();
@@ -571,6 +580,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     api.req("POST", "/products", body).then(function (r) {
       var id = r && r.product && r.product.id, i = 0, fallos = "";
       if (!id) throw new Error("El producto se creó, pero no pude leer su código. Mira el catálogo.");
+      var vid = g(".nq-video").trim();
+      if (vid) { if (/^https:\/\//.test(vid)) api.req("PATCH", "/products/" + encodeURIComponent(id), { extra: { video: vid } }).catch(function () { /* se puede poner luego en Editar */ }); }
       var sig = function () {
         if (i >= files.length) return;
         nqmsg(card, "Producto creado. Subiendo foto " + (i + 1) + " de " + files.length + "…");
@@ -598,6 +609,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       '<label>Subcategoría<select class="nq-sub"></select></label>' +
       '<label>Tipo de producto<select class="nq-kind"><option value="normal">Normal (físico nuevo)</option><option value="digital">Digital (código o tarjeta)</option><option value="segunda-mano">Segunda mano</option><option value="iphone">iPhone</option></select></label>' +
       '<label>Descripción (opcional)<textarea class="nq-desc" maxlength="3000" placeholder="Qué es, medidas, qué incluye, garantía…"></textarea></label>' +
+      '<label>📺 Vídeo del producto (enlace de YouTube, opcional)<input class="nq-video" maxlength="400" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label>' +
       '<div class="qx-row"><label>Precio (XAF)<input class="nq-price" inputmode="numeric" placeholder="Vacío = por confirmar"></label><label>Precio anterior (oferta)<input class="nq-old" inputmode="numeric" placeholder="Opcional"></label></div>' +
       (canCost ? '<label>Coste (XAF) · solo lo ves tú<input class="nq-cost" inputmode="numeric" placeholder="Opcional"></label>' : "") +
       '<label>Tallas separadas por coma (vacío si no tiene)<input class="nq-sizes" placeholder="S,M,L  ·  40,41,42"></label>' +
@@ -954,23 +966,41 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       }).catch(function (e) { t.disabled = false; msg.textContent = (e && e.message) || "No se pudo publicar."; msg.style.color = "#b3261e"; });
     }
   });
-  // fotos de los juegos: cambian solas cada 2 segundos (tarjetas y ficha)
+  // las fotos pasan deslizándose de forma suave, como en la portada
+  (function () { var c = document.createElement("style"); c.textContent = ".card-img.qsl,.pdp-img.qsl{overflow:hidden}.qsl-n{position:absolute;object-fit:contain;transform:translateX(100%);transition:transform .8s cubic-bezier(.4,0,.2,1)}.qsl-o{transition:transform .8s cubic-bezier(.4,0,.2,1)!important;transform:translateX(-100%)!important}"; document.head.appendChild(c); })();
+  function suave(cont, im, src, pad) {
+    if (!cont || !im || im.getAttribute("data-sl") === "1") return;
+    if (im.currentSrc === src || im.src === src) return;
+    var pre = new Image();
+    pre.onload = function () {
+      if (!im.isConnected) return;
+      im.setAttribute("data-sl", "1"); cont.classList.add("qsl");
+      var n = document.createElement("img"); n.className = "qsl-n"; n.alt = im.alt || ""; n.src = src;
+      var pc = pad > 20 ? "7%" : pad + "px"; n.style.cssText = "top:" + pc + ";left:" + pc + ";right:" + pc + ";bottom:" + pc + ";width:calc(100% - 2*" + pc + ");height:calc(100% - 2*" + pc + ");";
+      cont.appendChild(n);
+      void n.offsetWidth; n.style.transform = "translateX(0)"; im.classList.add("qsl-o");
+      setTimeout(function () { im.src = src; im.classList.remove("qsl-o"); im.style.transition = "none"; if (n.parentNode) n.remove(); void im.offsetWidth; im.style.transition = ""; im.removeAttribute("data-sl"); }, 850);
+    };
+    pre.onerror = function () { /* foto no disponible: se queda la actual */ };
+    pre.src = src;
+  }
+  // fotos de los productos: cambian solas cada 2 segundos (tarjetas y ficha)
   setInterval(function () {
     try {
       if (document.hidden) return;
-      var ps = lista(), mapa = {}; ps.forEach(function (p) { if (p && p.cat === "juegos") mapa[p.id] = p; });
+      var ps = lista(), mapa = {}; ps.forEach(function (p) { if (p) mapa[p.id] = p; });
       Array.prototype.forEach.call(document.querySelectorAll('article.card a.card-img[href^="#/producto/"]'), function (a) {
         var id = a.getAttribute("href").slice(11), p = mapa[id]; if (!p) return;
         var todas = [p.img].concat(p.imgs || []).filter(Boolean); if (todas.length < 2) return;
         var im = a.querySelector("img"); if (!im) return;
-        rot[id] = ((rot[id] || 0) + 1) % todas.length; im.src = todas[rot[id]];
+        rot[id] = ((rot[id] || 0) + 1) % todas.length; suave(a, im, todas[rot[id]], 12);
       });
       if (/^#\/producto\//.test(location.hash)) {
         var id2 = decodeURIComponent(location.hash.slice(11)), p2 = mapa[id2];
         if (p2) {
           var t2 = [p2.img].concat(p2.imgs || []).filter(Boolean), mi = document.querySelector(".pdp-img img");
           if (mi && t2.length > 1) {
-            var k2 = "pg" + id2; rot[k2] = ((rot[k2] || 0) + 1) % t2.length; mi.src = t2[rot[k2]];
+            var k2 = "pg" + id2; rot[k2] = ((rot[k2] || 0) + 1) % t2.length; suave(mi.parentNode, mi, t2[rot[k2]], 28);
             Array.prototype.forEach.call(document.querySelectorAll("#carH .th"), function (th, n) { th.classList.toggle("on", n === rot[k2]); });
           }
         }
