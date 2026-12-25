@@ -1271,3 +1271,17 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
 
   setInterval(function () { try { fab(); clientePedidos(); } catch (e) { /* nada */ } }, 1500);
 })();
+
+/* === CRIXOBAY · Tienda abierta: el invitado navega libre y solo inicia sesión para pedir === */
+;(function () {
+  "use strict";
+  setInterval(function () {
+    try {
+      var l = document.querySelector("#view .login, .login"); if (!l || l.querySelector(".qinv")) return;
+      var h = (location.hash || "").replace(/^#\/?/, "").split("/")[0];
+      var txt = h === "pago" ? "Para hacer tu pedido necesitas iniciar sesión o crear tu cuenta. Es rápido, y tu carrito se queda guardado." : "Inicia sesión o crea tu cuenta para ver esta sección.";
+      var p = document.createElement("p"); p.className = "qinv"; p.style.cssText = "background:#eef4ff;color:#0b1b3f;border-radius:12px;padding:10px 12px;font-weight:600;margin:0"; p.textContent = txt;
+      var h1 = l.querySelector("h1"); if (h1 && h1.nextSibling) h1.parentNode.insertBefore(p, h1.nextSibling); else l.insertBefore(p, l.firstChild);
+    } catch (e) { /* nada */ }
+  }, 700);
+})();
