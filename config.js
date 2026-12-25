@@ -978,3 +978,240 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     } catch (e) { /* nada */ }
   }, 2000);
 })();
+
+/* === CRIXOBAY · Reparto: código del pedido, confirmaciones del cliente, panel del repartidor, puntos de entrega y pruebas === */
+;(function () {
+  "use strict";
+  function base() { try { return ((window.CRIXO_API && window.CRIXO_API.base) || "").replace(/\/+$/, ""); } catch (e) { return ""; } }
+  function tok() { try { return localStorage.getItem("crixo.api.token") || ""; } catch (e) { return ""; } }
+  function api(m, p, b) {
+    var h = { "content-type": "application/json" }, t = tok(); if (t) h.authorization = "Bearer " + t;
+    return fetch(base() + p, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }).then(function (r) {
+      return r.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (e) { /* nada */ } if (!r.ok) { var er = new Error((j && j.mensaje) || "No se pudo completar la operación."); er.status = r.status; throw er; } return j; });
+    }, function () { throw new Error("No hay conexión con el servidor. Revisa tu internet."); });
+  }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function xaf(v) { return Math.round(Number(v) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " XAF"; }
+  function aviso(m) { try { window.CRIXO_HOOK().j(m); } catch (e) { try { alert(m); } catch (x) { /* nada */ } } }
+  function rol() { try { return (window.CRIXO_API && window.CRIXO_API.role && window.CRIXO_API.role()) || ""; } catch (e) { return ""; } }
+  function mapsLink(q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); }
+  function mapsEmbed(q) { return "https://maps.google.com/maps?q=" + encodeURIComponent(q) + "&output=embed&z=16"; }
+
+  /* ---------- Estilos ---------- */
+  var css = document.createElement("style");
+  css.textContent =
+    ".qrp-fab{position:fixed;right:14px;bottom:84px;z-index:9000;background:#111;color:#fff;border:0;border-radius:999px;padding:12px 16px;font:700 14px system-ui;box-shadow:0 6px 18px rgba(0,0,0,.35)}" +
+    "#qrp{position:fixed;inset:0;z-index:9500;background:#f4f5f7;color:#111;overflow:auto;font:15px/1.4 system-ui;-webkit-overflow-scrolling:touch}" +
+    "#qrp *{box-sizing:border-box}" +
+    "#qrp .qh{position:sticky;top:0;background:#111;color:#fff;display:flex;align-items:center;gap:8px;padding:12px 14px;z-index:2}" +
+    "#qrp .qh b{flex:1;font-size:16px}#qrp .qh button{background:#fff;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:700}" +
+    "#qrp .qt{display:flex;gap:6px;padding:10px 12px;overflow:auto}#qrp .qt button{flex:0 0 auto;border:1px solid #cfd3da;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;color:#111}#qrp .qt button.on{background:#111;color:#fff;border-color:#111}" +
+    "#qrp .qc{background:#fff;border-radius:14px;margin:10px 12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}" +
+    "#qrp h4{margin:0 0 6px;font-size:16px}#qrp .mut{color:#667}#qrp .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}" +
+    "#qrp .b{border:0;border-radius:10px;padding:11px 14px;font-weight:700;background:#111;color:#fff}#qrp .b.g{background:#0a7d3b}#qrp .b.l{background:#e8eaee;color:#111}#qrp .b.r{background:#c62828}" +
+    "#qrp input,#qrp select,#qrp textarea{width:100%;padding:11px;border:1px solid #cfd3da;border-radius:10px;font-size:16px;background:#fff;color:#111;margin:4px 0}" +
+    "#qrp iframe{width:100%;height:240px;border:0;border-radius:10px;margin-top:8px}#qrp img.ph{max-width:100%;border-radius:10px;margin:6px 0}" +
+    "#qrp .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:#e8eaee}#qrp .pill.ok{background:#d9f3e2;color:#0a6b33}#qrp .pill.no{background:#fde0e0;color:#a31515}" +
+    "#qrp .paso{border-left:4px solid #cfd3da;padding:2px 0 2px 10px;margin:10px 0}" +
+    "@media(prefers-color-scheme:dark){#qrp{background:#0d0f12;color:#eef}#qrp .qc{background:#171a1f}#qrp .qt button{background:#171a1f;color:#eef;border-color:#2a2f37}#qrp .qt button.on{background:#fff;color:#111}#qrp input,#qrp select,#qrp textarea{background:#0d0f12;color:#eef;border-color:#2a2f37}#qrp .b.l{background:#2a2f37;color:#eef}#qrp .pill{background:#2a2f37;color:#eef}}" +
+    ".qco{background:#fff8e1;border:1px solid #f0d27a;border-radius:12px;padding:10px 12px;margin:8px 0;color:#111}.qco b.cd{font:800 24px ui-monospace,monospace;letter-spacing:4px}.qco .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.qco button{border:0;border-radius:9px;padding:9px 12px;font-weight:700;background:#111;color:#fff}.qco button:disabled{opacity:.5}";
+  document.head.appendChild(css);
+
+  /* ---------- A) Cliente: código y confirmaciones en «Mis pedidos» ---------- */
+  var CL = { orders: null, at: 0, busy: false };
+  function listaCliente(cb) {
+    if (!tok() || !base()) return;
+    if (CL.orders && Date.now() - CL.at < 6000) return cb(CL.orders);
+    if (CL.busy) return; CL.busy = true;
+    api("GET", "/orders").then(function (r) { CL.orders = (r && r.orders) || []; CL.at = Date.now(); CL.busy = false; cb(CL.orders); }).catch(function () { CL.busy = false; });
+  }
+  function clientePedidos() {
+    if (!/^#\/pedidos/.test(location.hash)) return;
+    if (/administrador|secretario|repartidor/.test(rol())) return;
+    if (!document.querySelector("#view article.ord:not([data-qco])")) return;
+    listaCliente(function (lista) {
+      document.querySelectorAll("#view article.ord:not([data-qco])").forEach(function (a) {
+        var m = /CRX-\d+/.exec(a.textContent || ""); if (!m) return;
+        var o = lista.filter(function (x) { return x.code === m[0]; })[0]; if (!o) return;
+        a.setAttribute("data-qco", "1");
+        if (["cancelado", "nuevo"].indexOf(o.status) >= 0) return;
+        var box = document.createElement("div"); box.className = "qco"; box.setAttribute("data-oid", o.id);
+        box.innerHTML = '<div>🔐 <b>Código de tu pedido</b></div><div class="qcod"><button type="button" class="qco-ver">Ver mi código</button></div>' +
+          '<div class="mut" style="font-size:13px">Dáselo al repartidor cuando recibas el pedido. Así quedan confirmados la entrega y el pago.</div>' +
+          '<div class="row"><button type="button" class="qco-rec">Pedido recibido ✔</button><button type="button" class="qco-pago">Pago confirmado ✔</button></div>';
+        a.insertBefore(box, a.querySelector(".qrc") || a.querySelector(".ord-f") || null);
+      });
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target, box = t && t.closest && t.closest(".qco"); if (!box) return;
+    var id = box.getAttribute("data-oid");
+    if (t.classList.contains("qco-ver")) {
+      t.disabled = true;
+      api("GET", "/orders/" + encodeURIComponent(id) + "/code").then(function (r) { box.querySelector(".qcod").innerHTML = '<b class="cd">' + esc(r.code) + "</b>"; }).catch(function (e) { t.disabled = false; aviso(e.message); });
+    } else if (t.classList.contains("qco-rec") || t.classList.contains("qco-pago")) {
+      var kind = t.classList.contains("qco-pago") ? "pago" : "recibido"; t.disabled = true;
+      api("POST", "/orders/" + encodeURIComponent(id) + "/customer-confirm", { kind: kind }).then(function () { t.textContent = (kind === "pago" ? "Pago" : "Pedido") + " confirmado ✔✔"; aviso("¡Gracias! Quedó confirmado."); }).catch(function (e) { t.disabled = false; aviso(e.message); });
+    }
+  });
+
+  /* ---------- B) Equipo: botón flotante y panel de reparto ---------- */
+  var ST = { tab: "entregas", orders: [], points: [], proofs: [], open: false };
+  function esStaff() { return /^(administrador|secretario|repartidor)$/.test(rol()); }
+  function puedeGestionar() { return /^(administrador|secretario)$/.test(rol()); }
+
+  function fab() {
+    var f = document.getElementById("qrpFab");
+    if (esStaff() && tok()) { if (!f) { f = document.createElement("button"); f.id = "qrpFab"; f.className = "qrp-fab"; f.type = "button"; f.textContent = "🛵 Reparto"; f.onclick = abrir; document.body.appendChild(f); } }
+    else if (f) f.remove();
+  }
+  function abrir() {
+    var P = document.getElementById("qrp"); if (P) P.remove();
+    P = document.createElement("div"); P.id = "qrp"; document.body.appendChild(P); ST.open = true; pintar(); cargar();
+  }
+  function cerrar() { var P = document.getElementById("qrp"); if (P) P.remove(); ST.open = false; }
+
+  function cargar() {
+    var q = [];
+    if (ST.tab === "entregas") q.push(api("GET", "/orders").then(function (r) { ST.orders = (r && r.orders) || []; }));
+    if (ST.tab === "puntos") q.push(api("GET", "/delivery-points").then(function (r) { ST.points = (r && r.points) || []; }));
+    if (ST.tab === "pruebas") q.push(api("GET", "/delivery-proofs").then(function (r) { ST.proofs = (r && r.orders) || []; }));
+    Promise.all(q).then(pintar).catch(function (e) { aviso(e.message); pintar(); });
+  }
+
+  function pintar() {
+    var P = document.getElementById("qrp"); if (!P) return;
+    var tabs = [["entregas", "Entregas"], ["puntos", "Puntos de entrega"]]; if (puedeGestionar()) tabs.push(["pruebas", "Pruebas y pagos"]);
+    var h = '<div class="qh"><b>🛵 Reparto</b><button type="button" data-a="x">Cerrar</button></div><div class="qt">' +
+      tabs.map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + (ST.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>";
+    if (ST.tab === "entregas") h += vEntregas(); else if (ST.tab === "puntos") h += vPuntos(); else h += vPruebas();
+    var y = P.scrollTop; P.innerHTML = h; P.scrollTop = y;
+  }
+
+  function destino(o) { return [o.address, o.zone, o.city, "Guinea Ecuatorial"].filter(Boolean).join(", "); }
+  function vEntregas() {
+    var l = ST.orders.filter(function (o) { return ["asignado", "en_camino", "preparado"].indexOf(o.status) >= 0; });
+    if (!l.length) return '<div class="qc"><h4>Sin entregas pendientes</h4><p class="mut">Cuando te asignen un pedido a domicilio aparecerá aquí con su mapa y su destino.</p></div>';
+    return l.map(function (o) {
+      var d = destino(o), id = esc(o.id), cont = o.pay_method === "contra_entrega";
+      var pt = ST.points.filter(function (p) { return p.city === o.city && o.zone && p.name.toLowerCase() === String(o.zone).toLowerCase(); })[0];
+      var h = '<div class="qc" data-oid="' + id + '"><h4>' + esc(o.code) + ' <span class="pill">' + esc(o.status.replace("_", " ")) + "</span></h4>" +
+        "<div><b>" + esc(o.name || "Cliente") + "</b> · " + (o.phone ? '<a href="tel:' + esc(o.phone) + '">📞 ' + esc(o.phone) + "</a>" : "sin teléfono") + "</div>" +
+        '<div class="mut">📍 ' + esc(d) + "</div>" + (pt ? '<div class="mut">Punto: ' + esc(pt.name) + (pt.person_name ? " · " + esc(pt.person_name) : "") + "</div>" : "") +
+        "<div>Total: <b>" + xaf(o.total) + "</b> · " + (cont ? "Cobrar al entregar" : "Ya pagado / otro método") + "</div>" +
+        '<div class="row"><a class="b l" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(pt && pt.maps_url ? pt.maps_url : mapsLink(d)) + '">🗺 Abrir en Google Maps</a><button type="button" class="b l" data-a="mapa" data-id="' + id + '">Ver mapa aquí</button></div><div class="qmap"></div>';
+      if (o.status === "preparado") h += '<p class="mut">Esperando que el secretario te lo asigne.</p>';
+      if (o.status === "asignado") h += '<div class="row"><button type="button" class="b" data-a="salir" data-id="' + id + '">🛵 Salir a repartir</button></div>';
+      if (o.status === "en_camino") {
+        h += '<div class="paso"><b>1.</b> Pídele al cliente su código de 6 cifras y escríbelo:<input inputmode="numeric" maxlength="6" placeholder="Código del cliente" class="f-code"></div>' +
+          '<div class="paso"><b>2.</b> El cliente y tú firmáis el papel. Haz una foto del papel firmado:<input type="file" accept="image/*" capture="environment" class="f-foto"><img class="ph f-prev" style="display:none" alt=""></div>' +
+          '<div class="paso"><b>3.</b> Datos de la firma:<input placeholder="Nombre de quien firma" class="f-nom" value="' + esc(o.name || "") + '">' +
+          '<label><input type="checkbox" class="f-fir" style="width:auto"> El cliente y yo hemos firmado</label>' +
+          (cont ? '<label><input type="checkbox" class="f-cob" style="width:auto"> He cobrado ' + xaf(o.total) + " en efectivo</label>" : "") + "</div>" +
+          '<div class="row"><button type="button" class="b g" data-a="entregar" data-id="' + id + '">✔ Entregado</button><button type="button" class="b l" data-a="wa" data-id="' + id + '">Compartir foto por WhatsApp</button></div>';
+      }
+      return h + "</div>";
+    }).join("");
+  }
+
+  function vPuntos() {
+    var h = "";
+    if (puedeGestionar()) h += '<div class="qc"><h4>Añadir punto de entrega</h4><input id="pt-n" placeholder="Nombre del punto (ej. Gasolinera Total Ela Nguema)"><input id="pt-p" placeholder="Nombre de la persona (quien recibe)"><input id="pt-t" inputmode="tel" placeholder="Teléfono">' +
+      (rol() === "administrador" ? '<select id="pt-c"><option>Malabo</option><option>Bata</option></select>' : "") +
+      '<input id="pt-a" placeholder="Dirección o referencia"><input id="pt-m" placeholder="Enlace de Google Maps (opcional, https://…)"><div class="row"><input id="pt-la" inputmode="decimal" placeholder="Latitud (opcional)" style="flex:1"><input id="pt-lo" inputmode="decimal" placeholder="Longitud (opcional)" style="flex:1"></div><button type="button" class="b" data-a="ptadd">Guardar punto</button></div>';
+    if (!ST.points.length) return h + '<div class="qc"><p class="mut">Aún no hay puntos de entrega.</p></div>';
+    return h + ST.points.map(function (p) {
+      var q = p.lat != null && p.lng != null ? p.lat + "," + p.lng : [p.name, p.address, p.city].filter(Boolean).join(", ");
+      return '<div class="qc"><h4>' + esc(p.name) + ' <span class="pill">' + esc(p.city) + "</span></h4>" + (p.person_name ? "<div>👤 " + esc(p.person_name) + (p.phone ? ' · <a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + "</a>" : "") + "</div>" : "") +
+        (p.address ? '<div class="mut">' + esc(p.address) + "</div>" : "") +
+        '<div class="row"><a class="b l" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(p.maps_url || mapsLink(q)) + '">🗺 Google Maps</a><button type="button" class="b l" data-a="ptmapa" data-q="' + esc(q) + '">Ver mapa aquí</button>' +
+        (puedeGestionar() ? '<button type="button" class="b r" data-a="ptdel" data-id="' + esc(p.id) + '">Borrar</button>' : "") + '</div><div class="qmap"></div></div>';
+    }).join("");
+  }
+
+  function vPruebas() {
+    if (!ST.proofs.length) return '<div class="qc"><p class="mut">Todavía no hay pedidos en camino ni entregados.</p></div>';
+    return ST.proofs.map(function (o) {
+      var pagado = o.pay_status === "pagado" || o.pay_status === "confirmado" || o.cli_pago > 0;
+      return '<div class="qc"><h4>' + esc(o.code) + " · " + esc(o.name || "") + ' <span class="pill">' + esc(o.city) + "</span></h4><div class=\"mut\">" + esc(o.zone || "") + " · " + xaf(o.total) + " · " + esc(String(o.status).replace("_", " ")) + "</div>" +
+        '<div class="row"><span class="pill ' + (o.cli_recibido ? "ok" : "no") + '">Cliente: ' + (o.cli_recibido ? "recibido" : "sin confirmar") + '</span><span class="pill ' + (pagado ? "ok" : "no") + '">' + (pagado ? "Pagado" : "Sin pagar") + '</span><span class="pill ' + (o.fotos ? "ok" : "no") + '">Fotos: ' + o.fotos + "</span></div>" +
+        '<div class="row"><button type="button" class="b l" data-a="fotos" data-id="' + esc(o.order_id) + '">Ver fotos del papel</button></div><div class="qfot"></div></div>';
+    }).join("");
+  }
+
+  /* Foto -> JPEG reducido (data URL) */
+  function reducir(file, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var s = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        cb(c.toDataURL("image/jpeg", 0.72));
+      };
+      im.onerror = function () { aviso("No se pudo leer la foto."); };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+  function dataUrlAFile(u, name) {
+    var p = u.split(","), mime = /:(.*?);/.exec(p[0])[1], bin = atob(p[1]), n = bin.length, a = new Uint8Array(n);
+    while (n--) a[n] = bin.charCodeAt(n); return new File([a], name, { type: mime });
+  }
+
+  document.addEventListener("change", function (ev) {
+    var t = ev.target; if (!t || !t.classList || !t.classList.contains("f-foto")) return;
+    var card = t.closest(".qc"), f = t.files && t.files[0]; if (!f) return;
+    reducir(f, function (u) { card.__foto = u; var im = card.querySelector(".f-prev"); im.src = u; im.style.display = ""; });
+  });
+
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest("#qrp [data-a],#qrp [data-t]"); if (!t) return;
+    var a = t.getAttribute("data-a"), card = t.closest(".qc"), id = t.getAttribute("data-id");
+    if (t.hasAttribute("data-t")) { ST.tab = t.getAttribute("data-t"); pintar(); cargar(); return; }
+    if (a === "x") return cerrar();
+    if (a === "mapa") { var o = ST.orders.filter(function (x) { return x.id === id; })[0]; var m = card.querySelector(".qmap"); m.innerHTML = m.innerHTML ? "" : '<iframe loading="lazy" src="' + esc(mapsEmbed(destino(o))) + '"></iframe>'; return; }
+    if (a === "ptmapa") { var m2 = card.querySelector(".qmap"); m2.innerHTML = m2.innerHTML ? "" : '<iframe loading="lazy" src="' + esc(mapsEmbed(t.getAttribute("data-q"))) + '"></iframe>'; return; }
+    if (a === "salir") { t.disabled = true; api("POST", "/orders/" + encodeURIComponent(id) + "/status", { to: "en_camino" }).then(function () { aviso("¡Buen reparto!"); cargar(); }).catch(function (e) { t.disabled = false; aviso(e.message); }); return; }
+    if (a === "wa") {
+      if (!card.__foto) return aviso("Primero haz la foto del papel firmado.");
+      var o2 = ST.orders.filter(function (x) { return x.id === id; })[0], txt = "Entrega " + (o2 ? o2.code : "") + " · papel firmado";
+      var file = dataUrlAFile(card.__foto, "entrega-" + (o2 ? o2.code : "pedido") + ".jpg");
+      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text: txt }).catch(function () { /* cancelado */ });
+      else window.open("https://wa.me/?text=" + encodeURIComponent(txt + " (adjunta la foto en el chat)"), "_blank");
+      return;
+    }
+    if (a === "entregar") {
+      var code = card.querySelector(".f-code").value.trim(), nom = card.querySelector(".f-nom").value.trim(), fir = card.querySelector(".f-fir").checked, cobEl = card.querySelector(".f-cob");
+      var o3 = ST.orders.filter(function (x) { return x.id === id; })[0];
+      if (!/^\d{6}$/.test(code)) return aviso("Escribe el código de 6 cifras del cliente.");
+      if (!card.__foto) return aviso("Haz la foto del papel firmado.");
+      if (nom.length < 3) return aviso("Escribe el nombre de quien firma.");
+      if (!fir) return aviso("Marca que el cliente y tú habéis firmado.");
+      if (cobEl && !cobEl.checked) return aviso("Si no ha pagado, no se entrega. Avisa al secretario.");
+      t.disabled = true;
+      api("POST", "/orders/" + encodeURIComponent(id) + "/proof", { code: code, photo: card.__foto, note: "Firma: " + nom }).then(function () {
+        var body = { signed: true, signer_name: nom };
+        if (cobEl) { body.cash_received = true; body.amount = o3.total; }
+        return api("POST", "/orders/" + encodeURIComponent(id) + "/deliver", body);
+      }).then(function () { aviso("✔ Pedido entregado. La foto se envió al secretario."); cargar(); }).catch(function (e) { t.disabled = false; aviso(e.message); });
+      return;
+    }
+    if (a === "ptadd") {
+      var g = function (i) { var el = document.getElementById(i); return el ? el.value.trim() : ""; };
+      var b = { name: g("pt-n"), person_name: g("pt-p"), phone: g("pt-t"), address: g("pt-a"), maps_url: g("pt-m"), lat: g("pt-la"), lng: g("pt-lo") }; if (document.getElementById("pt-c")) b.city = g("pt-c");
+      api("POST", "/delivery-points", b).then(function () { aviso("Punto guardado."); cargar(); }).catch(function (e) { aviso(e.message); }); return;
+    }
+    if (a === "ptdel") { if (!confirm("¿Borrar este punto de entrega?")) return; api("DELETE", "/delivery-points/" + encodeURIComponent(id)).then(function () { cargar(); }).catch(function (e) { aviso(e.message); }); return; }
+    if (a === "fotos") {
+      var z = card.querySelector(".qfot"); z.textContent = "Cargando…";
+      api("GET", "/orders/" + encodeURIComponent(id) + "/proofs").then(function (r) {
+        var ps = (r.proofs || []).filter(function (p) { return p.photo; });
+        z.innerHTML = ps.length ? ps.map(function (p) { return '<div class="mut">' + new Date(p.created_at).toLocaleString("es-ES") + " · " + esc(p.role) + (p.note ? " · " + esc(p.note) : "") + '</div><img class="ph" alt="Papel firmado" src="' + esc(p.photo) + '">'; }).join("") : '<p class="mut">Aún no hay fotos.</p>';
+      }).catch(function (e) { z.textContent = e.message; }); return;
+    }
+  });
+
+  setInterval(function () { try { fab(); clientePedidos(); } catch (e) { /* nada */ } }, 1500);
+})();
