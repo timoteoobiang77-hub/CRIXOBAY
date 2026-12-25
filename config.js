@@ -1013,6 +1013,11 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     "#qrp iframe{width:100%;height:240px;border:0;border-radius:10px;margin-top:8px}#qrp img.ph{max-width:100%;border-radius:10px;margin:6px 0}" +
     "#qrp .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:#e8eaee}#qrp .pill.ok{background:#d9f3e2;color:#0a6b33}#qrp .pill.no{background:#fde0e0;color:#a31515}" +
     "#qrp .paso{border-left:4px solid #cfd3da;padding:2px 0 2px 10px;margin:10px 0}" +
+    "#qrp .qs{background:#0b0e13;color:#eef2f7;padding:12px;min-height:60vh}#qrp .mut2{color:#8a94a6}#qrp .qs-r{display:flex;gap:6px;margin-bottom:10px}#qrp .qs-r button{flex:1;border:1px solid #232a35;background:#131822;color:#cbd3df;border-radius:10px;padding:9px;font-weight:700}#qrp .qs-r button.on{background:#35d07f;color:#04210f;border-color:#35d07f}" +
+    "#qrp .qs-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#qrp .qs-t{background:#131822;border:1px solid #1f2733;border-radius:14px;padding:12px}#qrp .qs-t span{display:block;color:#8a94a6;font-size:12px}#qrp .qs-t b{font-size:20px;color:#fff}" +
+    "#qrp .qs-c{background:#131822;border:1px solid #1f2733;border-radius:14px;padding:12px;margin-top:10px}#qrp .qs-c h5{margin:0 0 10px;font-size:15px;color:#fff}" +
+    "#qrp .qs-bars{display:flex;align-items:flex-end;gap:3px;height:110px}#qrp .qs-bars div{flex:1;height:100%;display:flex;align-items:flex-end}#qrp .qs-bars i{display:block;width:100%;background:#35d07f;border-radius:3px 3px 0 0}" +
+    "#qrp .rk{display:flex;gap:10px;align-items:center;margin:8px 0}#qrp .rk .n{width:24px;height:24px;border-radius:50%;background:#232a35;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto}#qrp .rb{flex:1;min-width:0}#qrp .rl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#eef2f7}#qrp .rl span{color:#8a94a6;white-space:nowrap}#qrp .rt{height:7px;background:#232a35;border-radius:9px;margin-top:4px;overflow:hidden}#qrp .rt i{display:block;height:100%;border-radius:9px}" +
     "@media(prefers-color-scheme:dark){#qrp{background:#0d0f12;color:#eef}#qrp .qc{background:#171a1f}#qrp .qt button{background:#171a1f;color:#eef;border-color:#2a2f37}#qrp .qt button.on{background:#fff;color:#111}#qrp input,#qrp select,#qrp textarea{background:#0d0f12;color:#eef;border-color:#2a2f37}#qrp .b.l{background:#2a2f37;color:#eef}#qrp .pill{background:#2a2f37;color:#eef}}" +
     ".qco{background:#fff8e1;border:1px solid #f0d27a;border-radius:12px;padding:10px 12px;margin:8px 0;color:#111}.qco b.cd{font:800 24px ui-monospace,monospace;letter-spacing:4px}.qco .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.qco button{border:0;border-radius:9px;padding:9px 12px;font-weight:700;background:#111;color:#fff}.qco button:disabled{opacity:.5}";
   document.head.appendChild(css);
@@ -1056,7 +1061,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   });
 
   /* ---------- B) Equipo: botón flotante y panel de reparto ---------- */
-  var ST = { tab: "entregas", orders: [], points: [], proofs: [], open: false };
+  var ST = { tab: "entregas", orders: [], points: [], proofs: [], open: false, days: 30, ov: null, pl: null };
   function esStaff() { return /^(administrador|secretario|repartidor)$/.test(rol()); }
   function puedeGestionar() { return /^(administrador|secretario)$/.test(rol()); }
 
@@ -1076,15 +1081,16 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     if (ST.tab === "entregas") q.push(api("GET", "/orders").then(function (r) { ST.orders = (r && r.orders) || []; }));
     if (ST.tab === "puntos") q.push(api("GET", "/delivery-points").then(function (r) { ST.points = (r && r.points) || []; }));
     if (ST.tab === "pruebas") q.push(api("GET", "/delivery-proofs").then(function (r) { ST.proofs = (r && r.orders) || []; }));
+    if (ST.tab === "stats") { q.push(api("GET", "/stats/overview?days=" + ST.days).then(function (r) { ST.ov = r; })); q.push(api("GET", "/stats/places?days=" + ST.days).then(function (r) { ST.pl = r; })); }
     Promise.all(q).then(pintar).catch(function (e) { aviso(e.message); pintar(); });
   }
 
   function pintar() {
     var P = document.getElementById("qrp"); if (!P) return;
-    var tabs = [["entregas", "Entregas"], ["puntos", "Puntos de entrega"]]; if (puedeGestionar()) tabs.push(["pruebas", "Pruebas y pagos"]);
+    var tabs = [["entregas", "Entregas"], ["puntos", "Puntos de entrega"]]; if (puedeGestionar()) { tabs.push(["pruebas", "Pruebas y pagos"]); tabs.push(["stats", "📊 Estadísticas"]); }
     var h = '<div class="qh"><b>🛵 Reparto</b><button type="button" data-a="x">Cerrar</button></div><div class="qt">' +
       tabs.map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + (ST.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>";
-    if (ST.tab === "entregas") h += vEntregas(); else if (ST.tab === "puntos") h += vPuntos(); else h += vPruebas();
+    if (ST.tab === "entregas") h += vEntregas(); else if (ST.tab === "puntos") h += vPuntos(); else if (ST.tab === "stats") h += vStats(); else h += vPruebas();
     var y = P.scrollTop; P.innerHTML = h; P.scrollTop = y;
   }
 
@@ -1129,6 +1135,25 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     }).join("");
   }
 
+  function barras(items, val, lab, extra, color) {
+    var mx = Math.max.apply(null, items.map(val).concat([1]));
+    return items.map(function (x, i) { var v = val(x); return '<div class="rk"><span class="n">' + (i + 1) + '</span><div class="rb"><div class="rl"><b>' + esc(lab(x)) + '</b><span>' + esc(extra(x)) + '</span></div><div class="rt"><i style="width:' + Math.max(4, Math.round(v / mx * 100)) + '%;background:' + color + '"></i></div></div></div>'; }).join("") || '<p class="mut2">Sin datos todavía.</p>';
+  }
+  function vStats() {
+    var ov = ST.ov, pl = ST.pl; if (!ov || !pl) return '<div class="qs"><p class="mut2">Cargando estadísticas…</p></div>';
+    var t = ov.totales || {}, din = ov.con_dinero;
+    var tiles = [["Pedidos", t.pedidos || 0], ["Entregados", t.entregados || 0], ["Clientes nuevos", t.clientes_nuevos || 0]];
+    if (din) { tiles.splice(2, 0, ["Dinero generado", xaf(t.ingresos || 0)]); tiles.push(["Ticket medio", xaf(t.ticket_medio || 0)]); }
+    var serie = ov.serie || [], mx = Math.max.apply(null, serie.map(function (x) { return x.pedidos; }).concat([1]));
+    var h = '<div class="qs"><div class="qs-r">' + [7, 14, 30, 90].map(function (d) { return '<button type="button" data-days="' + d + '" class="' + (ST.days === d ? "on" : "") + '">' + (d === 7 ? "7 días" : d + " días") + "</button>"; }).join("") + "</div>" +
+      '<div class="qs-g">' + tiles.map(function (x) { return '<div class="qs-t"><span>' + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("") + "</div>" +
+      '<div class="qs-c"><h5>Pedidos por ' + (ov.agrupado === "day" ? "día" : ov.agrupado === "week" ? "semana" : "mes") + '</h5><div class="qs-bars">' + (serie.map(function (x) { return '<div title="' + esc(x.periodo) + ": " + x.pedidos + '"><i style="height:' + Math.max(4, Math.round(x.pedidos / mx * 100)) + '%"></i></div>'; }).join("") || '<p class="mut2">Sin pedidos en este periodo.</p>') + "</div></div>" +
+      '<div class="qs-c"><h5>🏙 Ranking de ciudades</h5>' + barras(pl.ciudades || [], function (x) { return x.pedidos; }, function (x) { return x.ciudad || "Sin ciudad"; }, function (x) { return x.pedidos + " pedidos" + (din ? " · " + xaf(x.ingresos) : ""); }, "#35d07f") + "</div>" +
+      '<div class="qs-c"><h5>📍 Ranking de barrios</h5>' + barras(pl.barrios || [], function (x) { return x.pedidos; }, function (x) { return x.barrio + " (" + x.ciudad + ")"; }, function (x) { return x.pedidos + " pedidos" + (din ? " · " + xaf(x.ingresos) : ""); }, "#4aa3ff") + "</div>" +
+      '<div class="qs-c"><h5>🏆 Productos más vendidos</h5>' + barras(ov.productos || [], function (x) { return x.unidades; }, function (x) { return x.nombre; }, function (x) { return x.unidades + " uds"; }, "#ffb340") + "</div>" +
+      '<div class="qs-c"><h5>👤 Mejores clientes</h5>' + barras(ov.clientes || [], function (x) { return x.pedidos; }, function (x) { return x.nombre + (x.ciudad ? " (" + x.ciudad + ")" : ""); }, function (x) { return x.pedidos + " pedidos"; }, "#c07bff") + "</div></div>";
+    return h;
+  }
   function vPruebas() {
     if (!ST.proofs.length) return '<div class="qc"><p class="mut">Todavía no hay pedidos en camino ni entregados.</p></div>';
     return ST.proofs.map(function (o) {
@@ -1167,9 +1192,10 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   });
 
   document.addEventListener("click", function (ev) {
-    var t = ev.target && ev.target.closest && ev.target.closest("#qrp [data-a],#qrp [data-t]"); if (!t) return;
+    var t = ev.target && ev.target.closest && ev.target.closest("#qrp [data-a],#qrp [data-t],#qrp [data-days]"); if (!t) return;
     var a = t.getAttribute("data-a"), card = t.closest(".qc"), id = t.getAttribute("data-id");
     if (t.hasAttribute("data-t")) { ST.tab = t.getAttribute("data-t"); pintar(); cargar(); return; }
+    if (t.hasAttribute("data-days")) { ST.days = parseInt(t.getAttribute("data-days"), 10); ST.ov = ST.pl = null; pintar(); cargar(); return; }
     if (a === "x") return cerrar();
     if (a === "mapa") { var o = ST.orders.filter(function (x) { return x.id === id; })[0]; var m = card.querySelector(".qmap"); m.innerHTML = m.innerHTML ? "" : '<iframe loading="lazy" src="' + esc(mapsEmbed(destino(o))) + '"></iframe>'; return; }
     if (a === "ptmapa") { var m2 = card.querySelector(".qmap"); m2.innerHTML = m2.innerHTML ? "" : '<iframe loading="lazy" src="' + esc(mapsEmbed(t.getAttribute("data-q"))) + '"></iframe>'; return; }
