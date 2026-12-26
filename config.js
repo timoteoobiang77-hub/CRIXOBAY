@@ -650,7 +650,21 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   }
   function rcToast(m) { try { window.CRIXO_HOOK().j(m); } catch (e) { try { alert(m); } catch (x) { /* nada */ } } }
   function rcCiudad() { try { return localStorage.getItem("crixo.city") || ""; } catch (e) { return ""; } }
-  window.__crixoWa = function () { return WA[rcCiudad()] || WA.Malabo; };
+  // Pedidos solo digitales (juegos, tarjetas, suscripciones): el WhatsApp es el del administrador
+  var WA_ADMIN = "+23490961116954";
+  function esDig(id) { try { var ps = (window.CRIXO2 && window.CRIXO2.products) || []; for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i].cat === "juegos" || ps[i].cat === "digital" || ps[i].kind === "digital"; } catch (e) { /* nada */ } return false; }
+  function todoDig(items) { return !!(items && items.length) && items.every(function (x) { return esDig(x.id); }); }
+  window.__crixoWa = function () {
+    try {
+      var H = window.CRIXO_HOOK && window.CRIXO_HOOK(), h = (location.hash || "").replace(/^#\/?/, "").split("/"), r = h[0];
+      if (H && H.t) {
+        if ((r === "carrito" || r === "pago") && todoDig(H.t.cart)) return WA_ADMIN;
+        if (r === "confirmacion") { var no = decodeURIComponent(h.slice(1).join("/")), o = (H.t.orders || []).filter(function (x) { return x.no === no || x.no === "#" + no; })[0]; if (o && todoDig(o.items)) return WA_ADMIN; }
+      }
+      if (r === "producto" && esDig(decodeURIComponent(h[1] || ""))) return WA_ADMIN;
+    } catch (e) { /* nada */ }
+    return WA[rcCiudad()] || WA.Malabo;
+  };
   function rcMe() {
     if (RC.meDone || !rcTok() || !rcBase()) return; RC.meDone = true;
     rcApi("GET", "/me").then(function (r) { var c = r && r.user && r.user.city; if (c) { try { localStorage.setItem("crixo.city", c); } catch (e) { /* nada */ } } }).catch(function () { RC.meDone = false; });
