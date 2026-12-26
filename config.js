@@ -24,6 +24,10 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
         };
         (x.categories || []).forEach(function (k) { if (IMG[k.id]) k.img = IMG[k.id]; });
       } catch (e) { /* nada */ }
+      try { /* Juegos: PlayStation, Xbox y Nintendo con sus tipos de consola */
+        var jg = (x.categories || []).filter(function (k) { return k.id === "juegos"; })[0];
+        if (jg) jg.subs = [["ps5", "PlayStation 5"], ["ps4", "PlayStation 4"], ["ps3", "PlayStation 3"], ["ps2", "PlayStation 2"], ["vita", "PlayStation Vita"], ["xbox-series", "Xbox Series X|S"], ["xbox-one", "Xbox One"], ["xbox-360", "Xbox 360"], ["xbox", "Xbox"], ["xbox-acc", "Accesorios Xbox"], ["switch2", "Nintendo Switch 2"], ["switch-oled", "Switch OLED"], ["switch", "Nintendo Switch"], ["switch-lite", "Switch Lite"], ["wiiu", "Wii U"], ["wii", "Wii"], ["3ds", "Nintendo 3DS"]];
+      } catch (e) { /* nada */ }
       try { /* subcategoria «iPhone» -> «Moviles» (solo el nombre; el codigo interno sigue igual) y categoria nueva «Accesorios» (21 dic 2026) */
         var cats = x.categories || [], el = cats.filter(function (k) { return k.id === "electronica"; })[0];
         if (el && el.subs) el.subs.forEach(function (sb) { if (sb[0] === "iphone") sb[1] = "M\u00f3viles"; });
@@ -1001,7 +1005,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   // fotos de los productos: cambian solas cada 2 segundos (tarjetas y ficha)
   setInterval(function () {
     try {
-      if (document.hidden) return;
+      return; /* desactivado: las fotos ya no pasan solas; se deslizan con el dedo (ver módulo Jumia) */
       var ps = lista(), mapa = {}; ps.forEach(function (p) { if (p) mapa[p.id] = p; });
       Array.prototype.forEach.call(document.querySelectorAll('article.card a.card-img[href^="#/producto/"]'), function (a) {
         var id = a.getAttribute("href").slice(11), p = mapa[id]; if (!p) return;
@@ -1374,4 +1378,153 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   window.addEventListener("pagehide", function () { if (started && !staff) send("end"); });
   setTimeout(function () { if (esEquipo()) { staff = true; return; } arrancar(); }, 3500);
   setInterval(function () { if (!staff && esEquipo()) staff = true; }, 4000);
+})();
+
+/* === CRIXOBAY · Estilo tienda (tarjetas, fotos que se deslizan con el dedo, juegos por consola, ordenar y filtrar) === */
+;(function () {
+  "use strict";
+  var css = document.createElement("style");
+  css.textContent =
+    /* tarjetas */
+    "article.card{position:relative;background:#fff!important;border:1px solid #eef0f3!important;border-radius:18px!important;box-shadow:0 1px 3px rgba(0,0,0,.05)!important;overflow:hidden;padding:0!important}" +
+    "article.card .card-img{position:relative;display:block;background:#fff;aspect-ratio:1/1.05;overflow:hidden;border-bottom:1px solid #f1f2f5}" +
+    "article.card .card-img>img{width:100%;height:100%;object-fit:contain}" +
+    "article.card .fav{position:absolute!important;top:10px!important;right:10px!important;left:auto!important;width:38px!important;height:38px!important;border-radius:50%!important;background:rgba(255,255,255,.85)!important;border:0!important;display:flex;align-items:center;justify-content:center;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.12)}" +
+    "article.card .card-body{padding:12px 14px 62px!important;display:block!important;position:static}" +
+    "article.card .cbrand,article.card .save,article.card .cash,article.card .low,article.card .cz-tag{display:none!important}" +
+    "article.card .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#4b5563!important;font-size:15px!important;font-weight:400!important;line-height:1.45;min-height:44px;text-decoration:none}" +
+    "article.card .prices{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px}" +
+    "article.card .prices b{font-size:18px!important;color:#111!important;font-weight:800;white-space:nowrap}" +
+    "article.card .prices s{font-size:13px;color:#9aa3b2}" +
+    "article.card .tag{display:none!important}" +
+    ".qdisc{background:#16a34a;color:#fff;font-weight:800;font-size:13px;border-radius:7px;padding:3px 7px}" +
+    "article.card .add{position:absolute!important;right:12px!important;bottom:12px!important;width:48px!important;height:48px!important;min-width:0!important;padding:0!important;border-radius:50%!important;background:#1a1a1a!important;color:#fff!important;font-size:0!important;border:0!important;display:flex!important;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.25)}" +
+    "article.card .add svg{display:none!important}article.card .add::before{content:'+';font-size:32px;line-height:1;color:#fff;font-weight:300;margin-top:-3px}" +
+    /* fotos que se deslizan con el dedo + puntos */
+    ".qsw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;height:100%;width:100%;scrollbar-width:none}.qsw::-webkit-scrollbar{display:none}" +
+    ".qsw img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;scroll-snap-align:center;scroll-snap-stop:always}" +
+    ".qdots{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:5px;pointer-events:none;z-index:2}.qdots i{width:7px;height:7px;border-radius:50%;background:#cfd3da}.qdots i.on{width:22px;border-radius:5px;background:#2b2f36}" +
+    /* juegos por consola */
+    ".qg{margin:6px 0 14px}.qg-s{background:#fff;border-radius:16px;margin:0 0 14px;padding:0 0 10px;border:1px solid #eef0f3}.qg-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-weight:800;letter-spacing:.3px;border-bottom:1px solid #f1f2f5;color:#111}" +
+    ".qg-g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px;padding:14px 12px 4px}.qg-t{text-align:center;color:#333;font-size:13px;line-height:1.25;cursor:pointer;background:none;border:0;padding:0}.qg-t .im{background:#f6f6f7;border-radius:12px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}.qg-t .im img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}.qg-t small{display:block;color:#8a94a6;font-size:11px}.qg-t.sel .im{outline:3px solid #e07b00}.qg-t.sel{font-weight:800;color:#e07b00}" +
+    /* ordenar y filtrar */
+    ".qfbar{display:flex;gap:10px;margin:2px 0 12px;overflow-x:auto}.qfbar button{border:1px solid #cfd3da;background:#fff;border-radius:999px;padding:11px 20px;font-size:16px;color:#111;white-space:nowrap}.qfbar button.on{background:#111;color:#fff;border-color:#111}" +
+    ".qsf{position:fixed;left:50%;transform:translateX(-50%);bottom:88px;z-index:800;display:flex;background:#2b2b2b;color:#fff;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35);overflow:hidden}.qsf button{background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:13px 22px;display:flex;gap:8px;align-items:center;white-space:nowrap}.qsf button+button{border-left:1px solid #555}" +
+    ".qsheet{position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}.qsheet>div{background:#fff;color:#111;width:100%;max-height:78vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 26px}.qsheet h3{margin:0 0 12px}.qsheet .o{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:none;padding:14px 4px;font-size:16px;color:#111}.qsheet .o.on{font-weight:800;color:#e07b00}.qsheet input{width:48%;padding:12px;border:1px solid #cfd3da;border-radius:10px;font-size:16px}.qsheet .row{display:flex;gap:10px;margin-top:12px}.qsheet .b{flex:1;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:16px;background:#111;color:#fff}.qsheet .b.l{background:#eceef2;color:#111}";
+  document.head.appendChild(css);
+
+  function lista() { try { return (window.CRIXO2 && window.CRIXO2.products) || []; } catch (e) { return []; } }
+  function mapa() { var m = {}; lista().forEach(function (p) { if (p) m[p.id] = p; }); return m; }
+  function ruta() { return (location.hash || "").replace(/^#\/?/, "").split("/"); }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  /* ---- fotos que se deslizan con el dedo, con puntos ---- */
+  function tarjetas() {
+    var m = mapa();
+    Array.prototype.forEach.call(document.querySelectorAll('article.card a.card-img[href^="#/producto/"]:not([data-sw])'), function (a) {
+      a.setAttribute("data-sw", "1");
+      var p = m[a.getAttribute("href").slice(11)]; if (!p) return;
+      var fotos = [p.img].concat(p.imgs || []).filter(Boolean);
+      if (fotos.length < 2) return;
+      var viejo = a.querySelector("img"); if (viejo) viejo.remove();
+      var t = document.createElement("div"); t.className = "qsw";
+      t.innerHTML = fotos.map(function (u, i) { return '<img src="' + esc(u) + '" alt="' + esc(p.name) + '" ' + (i ? 'loading="lazy"' : "") + ">"; }).join("");
+      var d = document.createElement("div"); d.className = "qdots"; d.innerHTML = fotos.map(function (u, i) { return "<i" + (i ? "" : ' class="on"') + "></i>"; }).join("");
+      a.insertBefore(t, a.firstChild); a.appendChild(d);
+      t.addEventListener("scroll", function () { var i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth)); Array.prototype.forEach.call(d.children, function (c, n) { c.className = n === i ? "on" : ""; }); }, { passive: true });
+    });
+    // el descuento va junto al precio
+    Array.prototype.forEach.call(document.querySelectorAll("article.card:not([data-dc])"), function (c) {
+      c.setAttribute("data-dc", "1");
+      var tg = c.querySelector(".tag"), pr = c.querySelector(".prices");
+      if (tg && pr && !pr.querySelector(".qdisc")) { var s = document.createElement("span"); s.className = "qdisc"; s.textContent = tg.textContent; pr.appendChild(s); }
+    });
+  }
+
+  /* ---- juegos por consola (PlayStation / Xbox / Nintendo) ---- */
+  var GRUPOS = [
+    ["PLAYSTATION", [["ps5", "PlayStation 5", "con-ps5"], ["ps4", "PlayStation 4", "con-ps4"], ["ps3", "PlayStation 3", "con-ps3"], ["ps2", "PlayStation 2", "con-ps2"], ["vita", "PlayStation Vita", "con-vita"]]],
+    ["XBOX", [["xbox-series", "Xbox Series X|S", "con-xbox-series"], ["xbox-one", "Xbox One", "con-xbox-one"], ["xbox-360", "Xbox 360", "con-xbox-360"], ["xbox", "Xbox", "con-xbox"], ["xbox-acc", "Accesorios", "con-xbox-acc"]]],
+    ["NINTENDO", [["switch2", "Switch 2", "con-switch2"], ["switch-oled", "Switch OLED", "con-switch-oled"], ["switch", "Nintendo Switch", "con-switch"], ["switch-lite", "Switch Lite", "con-switch-lite"], ["wiiu", "Wii U", "con-wiiu"], ["wii", "Wii", "con-wii"], ["3ds", "Nintendo 3DS", "con-3ds"]]]
+  ];
+  function juegos() {
+    var r = ruta(); if (r[0] !== "categoria" || r[1] !== "juegos") return;
+    var chips = document.querySelector(".cat-layout .subs:not(.facet)"); if (!chips) return;
+    var todo = chips.querySelector('[data-act="sub"][data-v="todo"]');
+    // chips vacíos fuera: solo se ven las consolas que ya tienen juegos
+    var cnt = {}; lista().forEach(function (p) { if (p && p.cat === "juegos") cnt[p.sub] = (cnt[p.sub] || 0) + 1; });
+    chips.style.display = "none";
+    var on = chips.querySelector('[data-act="sub"].on'), sel = on ? on.getAttribute("data-v") : "todo";
+    Array.prototype.forEach.call(document.querySelectorAll(".qg-t"), function (t) { t.classList.toggle("sel", t.getAttribute("data-sub") === sel); });
+    if (document.querySelector(".qg")) return;
+    var h = '<div class="qg">' + GRUPOS.map(function (g) {
+      return '<section class="qg-s"><div class="qg-h"><span>' + g[0] + '</span></div><div class="qg-g">' + g[1].map(function (t) {
+        var n = cnt[t[0]] || 0;
+        return '<button type="button" class="qg-t" data-sub="' + t[0] + '"><div class="im"><img src="img/g/' + t[2] + '.webp" alt="" loading="lazy"></div>' + esc(t[1]) + "<small>" + (n ? n + " juego" + (n === 1 ? "" : "s") : "Próximamente") + "</small></button>";
+      }).join("") + "</div></section>";
+    }).join("") + "</div>";
+    chips.insertAdjacentHTML("afterend", h);
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest(".qg-t"); if (!t) return;
+    var b = document.querySelector('.cat-layout .subs [data-act="sub"][data-v="' + t.getAttribute("data-sub") + '"]'); if (b) { b.click(); var c = document.querySelector("article.card, .cat-layout .muted"); setTimeout(function () { var r = document.querySelector(".cat-layout .prods, .cat-layout .grid, article.card"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); }, 250); }
+  });
+
+  /* ---- ordenar y filtrar ---- */
+  var FS = { sort: "", brand: "", pmin: 0, pmax: 0, ruta: "" };
+  function enLista() { var r = ruta()[0]; return (r === "categoria" || r === "buscar") && document.querySelector("article.card"); }
+  function aplicar() {
+    var cards = document.querySelectorAll("article.card"), m = mapa(), brands = {};
+    Array.prototype.forEach.call(cards, function (c, i) {
+      var a = c.querySelector('a.card-img[href^="#/producto/"]'), p = a && m[a.getAttribute("href").slice(11)]; if (!p) return;
+      var ok = true;
+      if (FS.brand && String(p.brand || "") !== FS.brand) ok = false;
+      if (FS.pmin && (+p.price || 0) < FS.pmin) ok = false;
+      if (FS.pmax && (+p.price || 0) > FS.pmax) ok = false;
+      c.style.display = ok ? "" : "none";
+      c.style.order = FS.sort === "asc" ? String(Math.round(+p.price || 0)) : FS.sort === "desc" ? String(1e9 - Math.round(+p.price || 0)) : FS.sort === "rate" ? String(1000 - Math.round((+p.rating || 0) * 100)) : String(i);
+    });
+  }
+  function hoja(html) {
+    var o = document.createElement("div"); o.className = "qsheet"; o.innerHTML = "<div>" + html + "</div>";
+    o.addEventListener("click", function (e) { if (e.target === o) o.remove(); }); document.body.appendChild(o); return o;
+  }
+  function abrirOrden() {
+    var op = [["", "Relevancia"], ["asc", "Precio: de menor a mayor"], ["desc", "Precio: de mayor a menor"], ["rate", "Mejor valorados"]];
+    var o = hoja("<h3>Ordenar por</h3>" + op.map(function (x) { return '<button class="o ' + (FS.sort === x[0] ? "on" : "") + '" data-s="' + x[0] + '">' + x[1] + "</button>"; }).join(""));
+    o.addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (!b) return; FS.sort = b.getAttribute("data-s"); o.remove(); aplicar(); });
+  }
+  function abrirFiltros(foco) {
+    var m = mapa(), br = {}; Array.prototype.forEach.call(document.querySelectorAll("article.card"), function (c) { var a = c.querySelector('a.card-img[href^="#/producto/"]'), p = a && m[a.getAttribute("href").slice(11)]; if (p && p.brand) br[p.brand] = 1; });
+    var marcas = Object.keys(br).sort();
+    var o = hoja("<h3>Filtros</h3><b>Marca</b>" + '<button class="o ' + (FS.brand ? "" : "on") + '" data-b="">Todas</button>' + marcas.map(function (x) { return '<button class="o ' + (FS.brand === x ? "on" : "") + '" data-b="' + esc(x) + '">' + esc(x) + "</button>"; }).join("") +
+      '<div style="margin-top:14px"><b>Precio (XAF)</b></div><div class="row"><input id="qf-min" inputmode="numeric" placeholder="Mínimo" value="' + (FS.pmin || "") + '"><input id="qf-max" inputmode="numeric" placeholder="Máximo" value="' + (FS.pmax || "") + '"></div>' +
+      '<div class="row"><button class="b l" data-x="limpiar">Limpiar</button><button class="b" data-x="ok">Aplicar</button></div>');
+    var sel = FS.brand;
+    o.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-b]"); if (b) { sel = b.getAttribute("data-b"); Array.prototype.forEach.call(o.querySelectorAll("[data-b]"), function (x) { x.classList.toggle("on", x === b); }); return; }
+      var x = e.target.closest("[data-x]"); if (!x) return;
+      if (x.getAttribute("data-x") === "limpiar") { FS.brand = ""; FS.pmin = 0; FS.pmax = 0; } else { FS.brand = sel; FS.pmin = parseInt(o.querySelector("#qf-min").value, 10) || 0; FS.pmax = parseInt(o.querySelector("#qf-max").value, 10) || 0; }
+      o.remove(); aplicar();
+    });
+    if (foco === "precio") setTimeout(function () { var i = o.querySelector("#qf-min"); if (i) i.focus(); }, 50);
+  }
+  function barra() {
+    var k = ruta().join("/");
+    if (FS.ruta !== k) { FS.ruta = k; FS.sort = ""; FS.brand = ""; FS.pmin = 0; FS.pmax = 0; }
+    var hay = !!enLista(), f = document.getElementById("qsf");
+    if (!hay) { if (f) f.remove(); var ob = document.querySelector(".qfbar"); if (ob) ob.remove(); return; }
+    if (!f) { f = document.createElement("div"); f.id = "qsf"; f.className = "qsf"; f.innerHTML = '<button type="button" data-q="orden">Ordenar ⇅</button><button type="button" data-q="filtros">Filtros ☰</button>'; document.body.appendChild(f);
+      f.addEventListener("click", function (e) { var b = e.target.closest("[data-q]"); if (!b) return; if (b.getAttribute("data-q") === "orden") abrirOrden(); else abrirFiltros(); }); }
+    var g = document.querySelector("article.card"), cont = g && g.parentNode;
+    if (cont && !document.querySelector(".qfbar")) {
+      var d = document.createElement("div"); d.className = "qfbar"; d.innerHTML = '<button type="button" data-q="marca">Marca ⌄</button><button type="button" data-q="precio">Precio</button>';
+      cont.parentNode.insertBefore(d, cont);
+      d.addEventListener("click", function (e) { var b = e.target.closest("[data-q]"); if (b) abrirFiltros(b.getAttribute("data-q")); });
+    }
+    var bb = document.querySelector(".qfbar"); if (bb) { bb.children[0].classList.toggle("on", !!FS.brand); bb.children[1].classList.toggle("on", !!(FS.pmin || FS.pmax)); }
+    aplicar();
+  }
+
+  setInterval(function () { try { tarjetas(); juegos(); barra(); } catch (e) { /* nada */ } }, 700);
 })();
