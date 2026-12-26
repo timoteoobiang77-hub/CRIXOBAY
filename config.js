@@ -1091,7 +1091,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   });
 
   /* ---------- B) Equipo: botón flotante y panel de reparto ---------- */
-  var ST = { tab: "entregas", orders: [], points: [], proofs: [], open: false, days: 30, ov: null, pl: null };
+  var ST = { tab: "entregas", orders: [], points: [], proofs: [], open: false, days: 30, ov: null, pl: null, vr: "today", vd: null };
   function esStaff() { return /^(administrador|secretario|repartidor)$/.test(rol()); }
   function puedeGestionar() { return /^(administrador|secretario)$/.test(rol()); }
 
@@ -1111,16 +1111,17 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     if (ST.tab === "entregas") q.push(api("GET", "/orders").then(function (r) { ST.orders = (r && r.orders) || []; }));
     if (ST.tab === "puntos") q.push(api("GET", "/delivery-points").then(function (r) { ST.points = (r && r.points) || []; }));
     if (ST.tab === "pruebas") q.push(api("GET", "/delivery-proofs").then(function (r) { ST.proofs = (r && r.orders) || []; }));
+    if (ST.tab === "visitas") q.push(api("GET", "/analytics/visits?range=" + ST.vr).then(function (r) { ST.vd = r; }));
     if (ST.tab === "stats") { q.push(api("GET", "/stats/overview?days=" + ST.days).then(function (r) { ST.ov = r; })); q.push(api("GET", "/stats/places?days=" + ST.days).then(function (r) { ST.pl = r; })); }
     Promise.all(q).then(pintar).catch(function (e) { aviso(e.message); pintar(); });
   }
 
   function pintar() {
     var P = document.getElementById("qrp"); if (!P) return;
-    var tabs = [["entregas", "Entregas"], ["puntos", "Puntos de entrega"]]; if (puedeGestionar()) { tabs.push(["pruebas", "Pruebas y pagos"]); tabs.push(["stats", "📊 Estadísticas"]); }
+    var tabs = [["entregas", "Entregas"], ["puntos", "Puntos de entrega"]]; if (puedeGestionar()) { tabs.push(["pruebas", "Pruebas y pagos"]); tabs.push(["stats", "📊 Estadísticas"]); if (rol() === "administrador") tabs.push(["visitas", "👁 Visitas"]); }
     var h = '<div class="qh"><b>🛵 Reparto</b><button type="button" data-a="x">Cerrar</button></div><div class="qt">' +
       tabs.map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + (ST.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>";
-    if (ST.tab === "entregas") h += vEntregas(); else if (ST.tab === "puntos") h += vPuntos(); else if (ST.tab === "stats") h += vStats(); else h += vPruebas();
+    if (ST.tab === "entregas") h += vEntregas(); else if (ST.tab === "puntos") h += vPuntos(); else if (ST.tab === "stats") h += vStats(); else if (ST.tab === "visitas") h += vVisitas(); else h += vPruebas();
     var y = P.scrollTop; P.innerHTML = h; P.scrollTop = y;
   }
 
@@ -1184,6 +1185,28 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       '<div class="qs-c"><h5>👤 Mejores clientes</h5>' + barras(ov.clientes || [], function (x) { return x.pedidos; }, function (x) { return x.nombre + (x.ciudad ? " (" + x.ciudad + ")" : ""); }, function (x) { return x.pedidos + " pedidos"; }, "#c07bff") + "</div></div>";
     return h;
   }
+  function hora(t) { return new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+  function fecha(t) { return new Date(t).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }); }
+  function dur(ms) { var s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m ? m + " min " + (s % 60) + " s" : s + " s"; }
+  function vVisitas() {
+    var d = ST.vd; if (!d) return '<div class="qs"><p class="mut2">Cargando visitas…</p></div>';
+    var rg = [["today", "Hoy"], ["yesterday", "Ayer"], ["7", "7 días"], ["30", "30 días"], ["365", "1 año"]], t = d.totales || {}, r = d.resumen || {}, ahora = Date.now();
+    var h = '<div class="qs"><div class="qs-r">' + rg.map(function (x) { return '<button type="button" data-vr="' + x[0] + '" class="' + (ST.vr === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="qs-g"><div class="qs-t"><span>🟢 Ahora en la web</span><b>' + (d.ahora || 0) + '</b></div><div class="qs-t"><span>Visitantes (este periodo)</span><b>' + (t.visitantes || 0) + '</b></div><div class="qs-t"><span>Visitas / sesiones</span><b>' + (t.sesiones || 0) + '</b></div><div class="qs-t"><span>Páginas vistas</span><b>' + (t.vistas || 0) + "</b></div></div>" +
+      '<div class="qs-c"><h5>Visitantes únicos</h5><div class="qs-g"><div class="qs-t"><span>Hoy</span><b>' + (r.hoy || 0) + '</b></div><div class="qs-t"><span>Últimos 7 días</span><b>' + (r.siete || 0) + '</b></div><div class="qs-t"><span>Últimos 30 días</span><b>' + (r.treinta || 0) + '</b></div><div class="qs-t"><span>Último año</span><b>' + (r.ano || 0) + "</b></div></div></div>";
+    var mx = Math.max.apply(null, (d.dias || []).map(function (x) { return x.visitantes; }).concat([1]));
+    if ((d.dias || []).length > 1) h += '<div class="qs-c"><h5>Visitantes por día</h5><div class="qs-bars">' + d.dias.map(function (x) { return '<div title="' + esc(x.d) + ": " + x.visitantes + '"><i style="height:' + Math.max(4, Math.round(x.visitantes / mx * 100)) + '%"></i></div>'; }).join("") + "</div></div>";
+    h += '<div class="qs-c"><h5>🔎 Lo que más buscan</h5>' + barras(d.busquedas || [], function (x) { return x.n; }, function (x) { return x.label; }, function (x) { return x.n + "×"; }, "#4aa3ff") + "</div>" +
+      '<div class="qs-c"><h5>👀 Productos más vistos</h5>' + barras(d.productos || [], function (x) { return x.n; }, function (x) { return String(x.label).replace(/^Producto: /, ""); }, function (x) { return x.n + " vistas"; }, "#ffb340") + "</div>" +
+      '<div class="qs-c"><h5>🕒 Cada visita (' + (d.sesiones || []).length + ')</h5>';
+    h += (d.sesiones || []).map(function (s) {
+      var vivo = !s.salida && ahora - s.ultima < 120000, fin = s.salida || s.ultima, mismoDia = fecha(s.inicio) === fecha(ahora);
+      var salida = vivo ? "🟢 en línea ahora" : (s.salida ? "Salió " : "Última actividad ") + hora(fin);
+      var ev = (s.eventos || []).map(function (e) { return '<div class="mut2" style="font-size:12px">' + hora(e.ts) + " · " + (e.kind === "search" ? "🔎 buscó «" + esc(e.label) + "»" : "👁 " + esc(e.label)) + "</div>"; }).join("") || '<div class="mut2" style="font-size:12px">Solo entró (sin más movimientos).</div>';
+      return '<div style="border-top:1px solid #232a35;padding:9px 0"><div><b>' + (mismoDia ? "" : fecha(s.inicio) + " · ") + "Entró " + hora(s.inicio) + "</b> · " + salida + '</div><div class="mut2" style="font-size:12px">' + esc(s.dispositivo || "") + " · visitante " + esc(s.visitante) + (s.con_cuenta ? " · con cuenta" : " · sin cuenta") + " · estuvo " + dur(fin - s.inicio) + "</div>" + ev + "</div>";
+    }).join("") || '<p class="mut2">Todavía no hay visitas en este periodo.</p>';
+    return h + "</div></div>";
+  }
   function vPruebas() {
     if (!ST.proofs.length) return '<div class="qc"><p class="mut">Todavía no hay pedidos en camino ni entregados.</p></div>';
     return ST.proofs.map(function (o) {
@@ -1222,9 +1245,10 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   });
 
   document.addEventListener("click", function (ev) {
-    var t = ev.target && ev.target.closest && ev.target.closest("#qrp [data-a],#qrp [data-t],#qrp [data-days]"); if (!t) return;
+    var t = ev.target && ev.target.closest && ev.target.closest("#qrp [data-a],#qrp [data-t],#qrp [data-days],#qrp [data-vr]"); if (!t) return;
     var a = t.getAttribute("data-a"), card = t.closest(".qc"), id = t.getAttribute("data-id");
     if (t.hasAttribute("data-t")) { ST.tab = t.getAttribute("data-t"); pintar(); cargar(); return; }
+    if (t.hasAttribute("data-vr")) { ST.vr = t.getAttribute("data-vr"); ST.vd = null; pintar(); cargar(); return; }
     if (t.hasAttribute("data-days")) { ST.days = parseInt(t.getAttribute("data-days"), 10); ST.ov = ST.pl = null; pintar(); cargar(); return; }
     if (a === "x") return cerrar();
     if (a === "mapa") { var o = ST.orders.filter(function (x) { return x.id === id; })[0]; var m = card.querySelector(".qmap"); m.innerHTML = m.innerHTML ? "" : '<iframe loading="lazy" src="' + esc(mapsEmbed(destino(o))) + '"></iframe>'; return; }
@@ -1284,4 +1308,56 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       var h1 = l.querySelector("h1"); if (h1 && h1.nextSibling) h1.parentNode.insertBefore(p, h1.nextSibling); else l.insertBefore(p, l.firstChild);
     } catch (e) { /* nada */ }
   }, 700);
+})();
+
+/* === CRIXOBAY · Contador de visitas (solo lo ve el administrador) === */
+;(function () {
+  "use strict";
+  function base() { try { return ((window.CRIXO_API && window.CRIXO_API.base) || "").replace(/\/+$/, ""); } catch (e) { return ""; } }
+  function rol() { try { return (window.CRIXO_API && window.CRIXO_API.role && window.CRIXO_API.role()) || ""; } catch (e) { return ""; } }
+  function rid() { var a = "abcdefghijklmnopqrstuvwxyz0123456789", s = ""; try { var u = new Uint8Array(16); crypto.getRandomValues(u); for (var i = 0; i < 16; i++) s += a[u[i] % 36]; } catch (e) { for (var j = 0; j < 16; j++) s += a[Math.floor(Math.random() * 36)]; } return s; }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* nada */ } return null; }
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* nada */ } return null; }
+  var vid = ls("crixo.vid"); if (!vid) { vid = rid(); ls("crixo.vid", vid); }
+  var sid = ss("crixo.sid"), nuevo = false; if (!sid) { sid = rid(); ss("crixo.sid", sid); nuevo = true; }
+  var staff = null, started = false, lastView = "", lastSearch = "";
+  function esEquipo() { return /^(administrador|secretario|repartidor)$/.test(rol()); }
+  function dispositivo() { var u = navigator.userAgent || ""; return /iPhone|iPad/.test(u) ? "iPhone/iPad" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : /Mac/.test(u) ? "Mac" : "Otro"; }
+  function send(kind, label) {
+    if (!base() || staff) return;
+    var b = { sid: sid, vid: vid, kind: kind, label: label || "", device: dispositivo(), logged: !!ls("crixo.api.token") };
+    try { fetch(base() + "/track", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(b), keepalive: true, mode: "cors" }).catch(function () { /* nada */ }); } catch (e) { /* nada */ }
+  }
+  function nombreProducto(id) { try { var ps = (window.CRIXO2 && window.CRIXO2.products) || []; for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i].name; } catch (e) { /* nada */ } return ""; }
+  var NOM = { "": "Inicio", categorias: "Categorías", carrito: "Carrito", pago: "Pago", favoritos: "Favoritos", encargos: "Encargos", ayuda: "Ayuda", pedidos: "Mis pedidos", cuenta: "Mi cuenta" };
+  function etiqueta(intento) {
+    var h = (location.hash || "").replace(/^#\/?/, ""), p = h.split("/"), r = p[0] || "", x = decodeURIComponent((p.slice(1).join("/") || "").replace(/\+/g, " "));
+    if (r === "producto") { var n = nombreProducto(x); if (!n && intento < 3) return null; return "Producto: " + (n || x); }
+    if (r === "categoria") return "Categoría: " + x;
+    if (r === "buscar") return "Búsqueda";
+    return NOM[r] || ("Página: " + r);
+  }
+  function vista(intento) {
+    if (staff || !started) return;
+    var h = (location.hash || "").replace(/^#\/?/, "").split("/"), r = h[0] || "";
+    if (r === "buscar") { var q = ""; try { q = decodeURIComponent((h.slice(1).join("/") || "").replace(/\+/g, " ")).trim(); } catch (e) { /* nada */ } if (q && q.toLowerCase() !== lastSearch) { lastSearch = q.toLowerCase(); send("search", q); } }
+    var l = etiqueta(intento || 0);
+    if (l === null) return setTimeout(function () { vista((intento || 0) + 1); }, 900);
+    if (l !== lastView) { lastView = l; send("view", l); }
+  }
+  function arrancar() {
+    if (started || staff) return;
+    if (esEquipo()) { staff = true; return; }
+    started = true; send("start", (location.hash || "#/").slice(0, 100)); lastView = ""; vista(0);
+  }
+  window.addEventListener("hashchange", function () { vista(0); });
+  document.addEventListener("input", function (ev) {
+    var t = ev.target; if (!t || !t.closest || !t.closest("#sform") || staff) return;
+    clearTimeout(t.__qt); t.__qt = setTimeout(function () { var q = String(t.value || "").trim(); if (q.length >= 3 && q.toLowerCase() !== lastSearch) { lastSearch = q.toLowerCase(); send("search", q); } }, 1800);
+  }, true);
+  setInterval(function () { if (!started || staff || document.hidden) return; send("ping"); }, 30000);
+  document.addEventListener("visibilitychange", function () { if (!started || staff) return; if (document.hidden) send("end"); else send("ping"); });
+  window.addEventListener("pagehide", function () { if (started && !staff) send("end"); });
+  setTimeout(function () { if (esEquipo()) { staff = true; return; } arrancar(); }, 3500);
+  setInterval(function () { if (!staff && esEquipo()) staff = true; }, 4000);
 })();
