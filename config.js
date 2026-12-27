@@ -929,7 +929,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     if (/^https:\/\/[^\s]+\.(mp4|webm|mov)(\?[^\s]*)?$/i.test(u)) return '<video controls playsinline preload="metadata" src="' + esc(u) + '"></video>';
     return '<a href="' + esc(u) + '" target="_blank" rel="noopener">Ver el vídeo del producto</a>';
   }
-  function aviso() {
+  function aviso(tarjeta) {
+    if (tarjeta) return '<div class="px-dig"><b>💳 Tarjeta digital con código</b>Esto no es una tarjeta física: recibes un código por WhatsApp para canjearlo en tu cuenta. Sin esperar envíos y sin aduanas.<p>Fíjate en la región de la tarjeta (indicada en el nombre) y te confirmamos por WhatsApp que el código es el correcto antes de que pagues.</p><p>Como cada código es único y se activa al canjearlo, no admitimos devoluciones una vez entregado. Por eso, si tienes cualquier duda, escríbenos antes y te ayudamos encantados.</p></div>';
     return '<div class="px-dig"><b>🎮 Juego digital con código de canjeo</b>Esto no es un juego físico: recibes un código para canjear en tu consola y descargarlo al momento. Sin esperar envíos y sin discos que se rayen o se pierdan.<p>Indica la región de tu consola al pedir (por ejemplo EU o USA) y te confirmamos por WhatsApp que el código es el correcto antes de que pagues.</p><p>Como cada código es único y se activa al canjearlo, no admitimos devoluciones una vez entregado. Por eso, si tienes cualquier duda, escríbenos antes y te ayudamos encantados.</p></div>';
   }
   function pintaOpiniones(box, id, d) {
@@ -958,7 +959,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       var info = document.querySelector(".pdp-info"); if (!info || info.getAttribute("data-px")) return;
       var m = /^#\/producto\/([^/?]+)/.exec(location.hash || ""); if (!m) return;
       var id = decodeURIComponent(m[1]), p = prod(id), a = api(); info.setAttribute("data-px", "1"); css();
-      if (p && p.cat === "juegos") { var dl = info.querySelector(".dl"), w = document.createElement("div"); w.innerHTML = aviso(); if (dl) info.insertBefore(w.firstChild, dl); else info.appendChild(w.firstChild); }
+      if (p && (p.cat === "juegos" || p.cat === "digital")) { var dl = info.querySelector(".dl"), w = document.createElement("div"); w.innerHTML = aviso(p.cat === "digital"); if (dl) info.insertBefore(w.firstChild, dl); else info.appendChild(w.firstChild); }
       if (!a || !p || !p.api) return;
       var box = document.createElement("section"); box.className = "px-rv sec"; box.innerHTML = '<h3>Opiniones de clientes</h3><div class="px-sum"><small>Cargando…</small></div><div class="px-form"></div><div class="px-list"></div>';
       info.appendChild(box); if (memo["r" + id]) pintaOpiniones(box, id, memo["r" + id]); cargaOpiniones(box, id);
@@ -1527,4 +1528,15 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   }
 
   setInterval(function () { try { tarjetas(); juegos(); barra(); } catch (e) { /* nada */ } }, 700);
+})();
+
+
+/* === Descripciones: respetar los saltos de línea que escribe el administrador === */
+(function () {
+  "use strict";
+  try {
+    var st = document.createElement("style");
+    st.textContent = ".sec h3 + p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}";
+    document.head.appendChild(st);
+  } catch (e) { /* nada */ }
 })();
