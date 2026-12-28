@@ -8,6 +8,12 @@ export default {
       if (!r.ok) return new Response("No encontrada", { status: 404 });
       return new Response(r.body, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
     }
+    if (request.method === "GET" && /^\/icon-(192|512|maskable-512)\.png$/.test(u.pathname)) {
+      try {
+        const r = await fetch(REPO + u.pathname.slice(1), { cf: { cacheEverything: true, cacheTtl: 3600 } });
+        if (r.ok) return new Response(r.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", "x-origen": "github" } });
+      } catch (e) { /* si GitHub falla, se usa la copia guardada */ }
+    }
     if (request.method === "GET" && (u.pathname === "/config.js" || u.pathname === "/sw.js")) {
       try {
         const r = await fetch(REPO + u.pathname.slice(1), { cf: { cacheEverything: true, cacheTtl: 120 } });
