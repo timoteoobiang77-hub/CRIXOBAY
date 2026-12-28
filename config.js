@@ -9,7 +9,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   Object.defineProperty(window, "CRIXO2", { configurable: true, enumerable: true,
     get: function () { return v; },
     set: function (x) {
-      try { var c = x.iphoneCfg = x.iphoneCfg || {}; OCULTOS.forEach(function (id) { c[id] = Object.assign({}, c[id], { h: 1 }); }); } catch (e) { /* nada */ }
+      try { var c = x.iphoneCfg = x.iphoneCfg || {}; OCULTOS.forEach(function (id) { c[id] = Object.assign({}, c[id], { h: 1 }); }); if (window.__crixoIphMezclar) window.__crixoIphMezclar(c); } catch (e) { /* nada */ }
       try { if (x.contact) Object.defineProperty(x.contact, "whatsapp", { configurable: true, enumerable: true, get: function () { return window.__crixoWa ? window.__crixoWa() : "+240555690956"; }, set: function () { } }); } catch (e) { /* nada */ }
       try { /* fotos de las categorias (20 dic 2026) */
         var svg = function (s) { return "data:image/svg+xml," + encodeURIComponent(s); };
@@ -420,6 +420,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var api = window.CRIXO_API, panel = document.getElementById("apiPanel");
     if (!api || !api.req || !panel || QX.busy) return;
     if (!panel.querySelector("#np-name")) return;
+    try { if (window.__crixoIphPanel) window.__crixoIphPanel(panel); } catch (e) { /* nada */ }
+    if (QX.fallo && Date.now() - QX.fallo < 20000) return;
     var cards = qcards(panel); if (!cards.length) return;
     qestilo(); qbuscador(panel, cards[0]);
     var nuevos = cards.filter(function (c) { return !c.getAttribute("data-qx"); });
@@ -433,9 +435,11 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
         for (z = 0; z < libres.length; z++) if (libres[z].name === nm) { k = z; break; }
         if (k >= 0) { c._qp = libres.splice(k, 1)[0]; c.setAttribute("data-qid", c._qp.id); }
       });
-      nuevos.forEach(function (c) { if (c._qp && c.isConnected) { c.setAttribute("data-qx", "1"); qpintar(c, c._qp); } });
+      var malo = "";
+      nuevos.forEach(function (c) { if (c._qp && c.isConnected) { c.setAttribute("data-qx", "1"); try { qpintar(c, c._qp); } catch (e) { malo = malo || (e && e.message) || "error"; } } });
       qfiltrar();
-    }).catch(function () { /* se reintenta al siguiente cambio */ }).then(function () { QX.busy = false; });
+      if (malo) { QX.fallo = Date.now(); var k1 = panel.querySelector(".qx-cnt"); if (k1) k1.textContent = "⚠️ Algún producto no se pudo preparar para editar (" + malo + "). Avísame y lo arreglo."; }
+    }).catch(function (e) { QX.fallo = Date.now(); var k2 = panel.querySelector(".qx-cnt"); if (k2) k2.textContent = "⚠️ No se pudo cargar el editor de precios y fotos: " + ((e && e.message) || "sin conexión") + ". Vuelve a abrir el panel."; }).then(function () { QX.busy = false; });
   }
   function qreducir(file) {
     return new Promise(function (ok, no) {
@@ -1560,4 +1564,113 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     document.head.appendChild(st);
   } catch (e) { /* nada */ }
   try { Object.defineProperty(window, "logo", { configurable: true, get: function () { return nuevo; }, set: function () { /* el logo antiguo de la app se ignora */ } }); } catch (e) { /* nada */ }
+})();
+
+
+/* === iPhone: precios por capacidad, descripción y visibilidad editables desde el panel (28 dic 2026) ===
+   Antes los precios de los iPhone estaban escritos dentro del código de la web y no se podían cambiar. Ahora el administrador
+   los cambia en Panel > Catálogo > "iPhones" y se guardan en el servidor (ajuste iphone_prices). */
+(function () {
+  "use strict";
+  var KEY = "crixo.iphp";
+  function leer() { try { var o = JSON.parse(localStorage.getItem(KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+  function guardar(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* nada */ } }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function mezclar(cfg, ov) {
+    Object.keys(ov || {}).forEach(function (id) {
+      var m = ov[id]; if (!m || typeof m !== "object" || !/^iphone-/.test(id)) return;
+      var d = {}; if (m.p && typeof m.p === "object") d.p = m.p; if (m.h === 0 || m.h === 1) d.h = m.h;
+      cfg[id] = Object.assign({}, cfg[id], d);
+    });
+  }
+  window.__crixoIphMezclar = function (cfg) { mezclar(cfg, leer()); };
+  function descs(ov) {
+    var l = window.CRIXO2; if (!l || !l.products) return;
+    l.products.forEach(function (p) { var m = ov[p.id]; if (m && typeof m.desc === "string" && m.desc.trim()) p.desc = m.desc.trim(); });
+  }
+  function aplicar(ov) {
+    var l = window.CRIXO2, A = window.CRIXO_IPH_ART; if (!l || !A || !A.build || !l.products) return;
+    var cfg = l.iphoneCfg = l.iphoneCfg || {}; mezclar(cfg, ov);
+    for (var i = l.products.length - 1; i >= 0; i--) if (/^iphone-/.test(l.products[i].id)) l.products.splice(i, 1);
+    A.build(cfg).forEach(function (x) { l.products.push(x); });
+    descs(ov);
+    if (!/^#\/panel/.test(location.hash)) { try { window.dispatchEvent(new Event("hashchange")); } catch (e) { /* nada */ } }
+  }
+  function traer() {
+    var base = (window.CRIXO_CONFIG && window.CRIXO_CONFIG.apiBase) || ""; if (!base || !window.fetch) return;
+    fetch(base.replace(/\/$/, "") + "/iphone-prices").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.models || typeof j.models !== "object") return;
+      var nuevo = JSON.stringify(j.models), viejo = JSON.stringify(leer());
+      guardar(j.models); if (nuevo !== viejo) aplicar(j.models);
+    }).catch(function () { /* sin conexión: se queda lo guardado */ });
+  }
+  /* La tienda reconstruye su lista de productos cuando termina de cargar el catálogo y borraba los iPhone puestos desde el panel:
+     por eso se comprueba varias veces al arrancar y en cada cambio de pantalla que los iPhone visibles son los que tocan. */
+  function ids(arr) { return arr.filter(function (p) { return /^iphone-/.test(p.id); }).map(function (p) { return p.id; }).sort().join(","); }
+  function asegurar() {
+    try {
+      var l = window.CRIXO2, A = window.CRIXO_IPH_ART, ov = leer(); if (!l || !A || !A.build || !l.products || !Object.keys(ov).length) return;
+      var cfg = l.iphoneCfg = l.iphoneCfg || {}; mezclar(cfg, ov);
+      if (ids(A.build(cfg)) !== ids(l.products)) aplicar(ov); else descs(ov);
+    } catch (e) { /* nada */ }
+  }
+  window.addEventListener("hashchange", function () { setTimeout(asegurar, 60); });
+  function arrancar() { try { descs(leer()); } catch (e) { /* nada */ } traer(); [600, 1500, 3000, 6000, 10000].forEach(function (t) { setTimeout(asegurar, t); }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else arrancar();
+
+  /* ---- panel del administrador ---- */
+  function gb(z) { z = +z; return z >= 1024 ? (z / 1024) + " TB" : z + " GB"; }
+  function xaf(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " XAF"; }
+  function resumen(c) {
+    if (c && c.h) return "Oculto en la tienda";
+    var v = c && c.p ? Object.keys(c.p).map(function (k) { return +c.p[k]; }).filter(function (n) { return n > 0; }) : [];
+    return v.length ? "Visible · desde " + xaf(Math.min.apply(null, v)) : "Visible · precio por confirmar";
+  }
+  function estilo() {
+    if (document.getElementById("qx-iph-css")) return;
+    var st = document.createElement("style"); st.id = "qx-iph-css";
+    st.textContent = "#qx-iph details{margin:8px 0;border:1px solid #d5def0;border-radius:12px;padding:8px 10px;background:#fff}#qx-iph summary{cursor:pointer;font-weight:700;list-style:none}#qx-iph summary .s{display:block;font-weight:500;font-size:13px;color:#5a6b8c}" +
+      "#qx-iph label{display:block;margin:8px 0;font-size:14px}#qx-iph input[type=text],#qx-iph textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9d3ec;border-radius:10px;background:#fff;color:#0b1633}#qx-iph textarea{min-height:90px}" +
+      "#qx-iph .ck{display:flex;gap:8px;align-items:center}#qx-iph .ck input{width:auto}#qx-iph .m{margin:6px 0 0;font-size:13px;color:#1b7a3a}#qx-iph .m.e{color:#b3261e}" +
+      ":root[data-eff=dark] #qx-iph details{background:#121c30;border-color:#243249}:root[data-eff=dark] #qx-iph input[type=text],:root[data-eff=dark] #qx-iph textarea{background:#0f1b3a;color:#e8eefc;border-color:#2b3c5e}:root[data-eff=dark] #qx-iph summary .s{color:#9fb0cc}";
+    document.head.appendChild(st);
+  }
+  window.__crixoIphPanel = function (panel) {
+    if (panel.querySelector("#qx-iph")) return;
+    var api = window.CRIXO_API, A = window.CRIXO_IPH_ART, l = window.CRIXO2, np = panel.querySelector("#np-name");
+    if (!api || !api.role || api.role() !== "administrador" || !A || !A.byId || !l || !np) return;
+    var host = np.closest(".ap-card"); if (!host) return;
+    estilo();
+    var cfg = l.iphoneCfg || {}, ov = leer();
+    var ids = Object.keys(cfg).filter(function (i) { return A.byId(i); }).sort(function (a, b) { var x = A.byId(a), y = A.byId(b); return (y.yr * 100 + y.mo) - (x.yr * 100 + x.mo); });
+    var card = document.createElement("div"); card.id = "qx-iph"; card.className = "ap-card qx-new";
+    card.innerHTML = '<h3>📱 iPhones: precios, descripción y visibilidad</h3><p class="ap-muted">Cambia cuando quieras el precio de cada capacidad, si el modelo se ve en la tienda y su descripción. Si dejas un precio vacío, esa capacidad queda «precio por confirmar».</p>' +
+      ids.map(function (id) {
+        var m = A.byId(id), c = cfg[id] || {}, o = ov[id] || {}, desc = typeof o.desc === "string" ? o.desc : "";
+        return '<details data-id="' + esc(id) + '"><summary>' + esc(m.name) + '<span class="s">' + esc(resumen(c)) + "</span></summary>" +
+          m.st.map(function (z) { var v = c.p && +c.p[z] > 0 ? c.p[z] : ""; return '<label>Precio ' + gb(z) + ' (XAF)<input type="text" class="ip-p" data-s="' + z + '" inputmode="numeric" placeholder="Sin precio" value="' + esc(v) + '"></label>'; }).join("") +
+          '<label class="ck"><input type="checkbox" class="ip-v"' + (c.h ? "" : " checked") + '> Mostrar en la tienda</label>' +
+          '<label>Descripción (opcional)<textarea class="ip-d" maxlength="1500" placeholder="Si lo dejas vacío se usa la descripción de siempre">' + esc(desc) + "</textarea></label>" +
+          '<button type="button" class="ap-b" data-iph="guardar">Guardar este iPhone</button><p class="m"></p></details>';
+      }).join("");
+    host.insertAdjacentElement("afterend", card);
+    card.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-iph=guardar]"); if (!b) return;
+      var det = b.closest("details"), id = det.getAttribute("data-id"), msg = det.querySelector(".m"), pr = {}, malo = false;
+      function di(t, e) { msg.textContent = t; msg.className = "m" + (e ? " e" : ""); }
+      det.querySelectorAll(".ip-p").forEach(function (i) {
+        var v = (i.value || "").replace(/[\s.,]/g, ""), k = i.getAttribute("data-s");
+        if (v === "") { pr[k] = 0; return; }
+        if (!/^\d{1,9}$/.test(v)) malo = true; else pr[k] = parseInt(v, 10);
+      });
+      if (malo) return di("Escribe los precios solo con números, por ejemplo 507565.", true);
+      var h = det.querySelector(".ip-v").checked ? 0 : 1, desc = (det.querySelector(".ip-d").value || "").trim();
+      di("Guardando…", false); b.disabled = true;
+      api.req("PUT", "/iphone-prices/" + id, { p: pr, h: h, desc: desc }).then(function () {
+        var o = leer(); o[id] = { p: pr, h: h, desc: desc }; guardar(o); aplicar(o);
+        det.querySelector("summary .s").textContent = resumen({ p: pr, h: h });
+        di("Guardado. Ya se ve así en la tienda.", false);
+      }).catch(function (e) { di((e && e.message) || "No se pudo guardar.", true); }).then(function () { b.disabled = false; });
+    });
+  };
 })();
