@@ -9,7 +9,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   Object.defineProperty(window, "CRIXO2", { configurable: true, enumerable: true,
     get: function () { return v; },
     set: function (x) {
-      try { var c = x.iphoneCfg = x.iphoneCfg || {}; OCULTOS.forEach(function (id) { c[id] = Object.assign({}, c[id], { h: 1 }); }); if (window.__crixoIphMezclar) window.__crixoIphMezclar(c); } catch (e) { /* nada */ }
+      try { var c = x.iphoneCfg = x.iphoneCfg || {}; OCULTOS.forEach(function (id) { c[id] = Object.assign({}, c[id], { h: 1 }); }); if (window.__crixoIphMezclar) window.__crixoIphMezclar(c); } catch (e) { /* nada */ } try { if (window.__crixoShAplicar) window.__crixoShAplicar(x); } catch (e) { /* nada */ }
       try { if (x.contact) Object.defineProperty(x.contact, "whatsapp", { configurable: true, enumerable: true, get: function () { return window.__crixoWa ? window.__crixoWa() : "+240555690956"; }, set: function () { } }); } catch (e) { /* nada */ }
       try { /* fotos de las categorias (20 dic 2026) */
         var svg = function (s) { return "data:image/svg+xml," + encodeURIComponent(s); };
@@ -421,6 +421,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     if (!api || !api.req || !panel || QX.busy) return;
     if (!panel.querySelector("#np-name")) return;
     try { if (window.__crixoIphPanel) window.__crixoIphPanel(panel); } catch (e) { /* nada */ }
+    try { if (window.__crixoShPanel) window.__crixoShPanel(panel); } catch (e) { /* nada */ }
     if (QX.fallo && Date.now() - QX.fallo < 20000) return;
     var cards = qcards(panel); if (!cards.length) return;
     qestilo(); qbuscador(panel, cards[0]);
@@ -1671,6 +1672,144 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
         det.querySelector("summary .s").textContent = resumen({ p: pr, h: h });
         di("Guardado. Ya se ve así en la tienda.", false);
       }).catch(function (e) { di((e && e.message) || "No se pudo guardar.", true); }).then(function () { b.disabled = false; });
+    });
+  };
+})();
+
+/* === Segunda mano: comisión del 30 % y planes de promoción (30 dic 2026) ===
+   - La comisión (30 %) se descuenta cuando se vende. Los planes TOP y Boost tienen una cuota que paga el vendedor.
+   - El administrador cambia el porcentaje y las cuotas en Panel > Catálogo > "Segunda mano" (ajuste secondhand_cfg del servidor).
+   - El plan elegido viaja dentro de la descripción como [PLAN:...]; se oculta al público y sirve para destacar el anuncio. */
+(function () {
+  "use strict";
+  var KEY = "crixo.shcfg", DAY = 86400000;
+  var DEF = { pct: 30, fees: { top7: 1500, top30: 5000, boost28: 12000 } };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function xaf(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " XAF"; }
+  function limpio(c) {
+    var o = { pct: DEF.pct, fees: Object.assign({}, DEF.fees) };
+    if (c && typeof c === "object") {
+      if (+c.pct >= 0 && +c.pct <= 90 && c.pct !== "" && c.pct != null) o.pct = +c.pct;
+      ["top7", "top30", "boost28"].forEach(function (k) { if (c.fees && +c.fees[k] >= 0 && c.fees[k] !== "" && c.fees[k] != null) o.fees[k] = +c.fees[k]; });
+    }
+    return o;
+  }
+  function leer() { try { return limpio(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) { return limpio(null); } }
+  function guardar(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* nada */ } }
+  function planes(c) {
+    return [
+      { id: "normal", nombre: "Sin promoción", dias: 14, fee: 0, txt: "Para probar la tienda. Tu anuncio sale en la lista normal." },
+      { id: "top7", nombre: "Plan TOP", dias: 7, fee: c.fees.top7, txt: "Tu anuncio se muestra destacado, arriba de las listas." },
+      { id: "top30", nombre: "Plan TOP", dias: 30, fee: c.fees.top30, txt: "Igual que el TOP de 7 días, pero durante un mes." },
+      { id: "boost28", nombre: "Plan Boost Premium", dias: 28, fee: c.fees.boost28, txt: "Para vender varios artículos: todos tus anuncios destacados durante 28 días." }
+    ];
+  }
+  function porId(id, c) { var r = null; planes(c).forEach(function (p) { if (p.id === id) r = p; }); return r; }
+
+  function aplicarCfg(l) {
+    l = l || window.CRIXO2; if (!l || !l.secondHand) return;
+    var c = leer(); l.secondHand.sellerPct = c.pct; l.secondHand.feeMax = 1e9;
+  }
+  window.__crixoShAplicar = aplicarCfg;
+  function traer() {
+    var base = (window.CRIXO_CONFIG && window.CRIXO_CONFIG.apiBase) || ""; if (!base || !window.fetch) return;
+    fetch(base.replace(/\/$/, "") + "/secondhand-config").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.config || typeof j.config !== "object") return;
+      guardar(limpio(j.config)); aplicarCfg();
+    }).catch(function () { /* sin conexión: se queda lo guardado */ });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { aplicarCfg(); traer(); }); else { aplicarCfg(); traer(); }
+
+  /* ---- formulario de venta: elegir plan ---- */
+  function estilo() {
+    if (document.getElementById("qx-sh-css")) return;
+    var st = document.createElement("style"); st.id = "qx-sh-css";
+    st.textContent = "#qx-plan{margin:12px 0}#qx-plan h4{margin:0 0 4px;font-size:15px}#qx-plan .pl{display:block;border:1.5px solid #c9d3ec;border-radius:14px;padding:10px 12px;margin:8px 0;cursor:pointer;background:#fff;color:#0b1633}" +
+      "#qx-plan .pl.on{border-color:#1b7a3a;background:#e8f6ec}#qx-plan .pl b{display:flex;justify-content:space-between;gap:8px}#qx-plan .pl small{display:block;margin-top:3px;color:#5a6b8c}#qx-plan .pl input{all:revert;width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px;accent-color:#1b7a3a}#qx-plan .pl b span:first-child{display:block}#qx-plan .rs{font-size:14px;margin:6px 0 0}" +
+      ":root[data-eff=dark] #qx-plan .pl{background:#121c30;border-color:#2b3c5e;color:#e8eefc}:root[data-eff=dark] #qx-plan .pl.on{background:#12301f;border-color:#3aa760}:root[data-eff=dark] #qx-plan .pl small{color:#9fb0cc}" +
+      ".qx-dest{position:absolute;left:8px;top:8px;z-index:2;background:#f5b301;color:#1b1400;font-weight:800;font-size:12px;padding:3px 8px;border-radius:999px}";
+    document.head.appendChild(st);
+  }
+  function resumen(box) {
+    var c = leer(), sel = box.querySelector("input:checked"), p = porId(sel ? sel.value : "normal", c) || porId("normal", c), r = box.querySelector(".rs");
+    box.querySelectorAll(".pl").forEach(function (x) { x.classList.toggle("on", x.querySelector("input").checked); });
+    r.textContent = (p.fee > 0 ? "Cuota del plan: " + xaf(p.fee) + " (el equipo te dice cómo pagarla antes de destacar tu anuncio). " : "Sin cuota. ") + "Además, al vender se descuenta la comisión del " + c.pct + " %.";
+  }
+  function formulario() {
+    var fb = document.getElementById("feeBox"); if (!fb || document.getElementById("qx-plan")) return;
+    estilo();
+    var c = leer(), box = document.createElement("div"); box.id = "qx-plan";
+    box.innerHTML = "<h4>Promoción de tu anuncio</h4>" + planes(c).map(function (p, i) {
+      return '<label class="pl"><b><span><input type="radio" name="qxplan" value="' + p.id + '"' + (i === 0 ? " checked" : "") + ">" + esc(p.nombre) + " · " + p.dias + " días</span><span>" + (p.fee > 0 ? xaf(p.fee) : "Gratis") + "</span></b><small>" + esc(p.txt) + "</small></label>";
+    }).join("") + '<p class="rs"></p>';
+    fb.insertAdjacentElement("afterend", box);
+    box.addEventListener("change", function () { resumen(box); });
+    resumen(box);
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-act="sell-submit"]'); if (!b) return;
+    var sd = document.getElementById("sd"), box = document.getElementById("qx-plan"); if (!sd || !box) return;
+    var c = leer(), sel = box.querySelector("input:checked"), p = porId(sel ? sel.value : "normal", c) || porId("normal", c);
+    sd.value = sd.value.replace(/\s*\[PLAN:[^\]]*\]/g, "").trim() + " [PLAN:" + p.id + " · " + p.nombre + " " + p.dias + " días · cuota " + (p.fee > 0 ? xaf(p.fee) : "gratis") + "]";
+  }, true);
+
+  /* ---- textos: ocultar la marca del plan y el tope de comisión que ya no se usa ---- */
+  function textos() {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, lista = [];
+    while ((n = w.nextNode())) { var v = n.nodeValue; if (v && (v.indexOf("[PLAN:") >= 0 || v.indexOf("máximo") >= 0 || v.indexOf("máx.") >= 0)) lista.push(n); }
+    lista.forEach(function (t) {
+      var v = t.nodeValue, nv = v.replace(/\s*\[PLAN:[^\]]*\]/g, "").replace(/\s+y máximo\s+\d[\d.\s\u00a0]*XAF/g, "").replace(/\s*·\s*máx\.\s*\d[\d.\s\u00a0]*XAF/g, "");
+      if (nv !== v) t.nodeValue = nv;
+    });
+  }
+
+  /* ---- anuncios con plan: insignia y primeros de la lista ---- */
+  function destacar() {
+    var l = window.CRIXO2; if (!l || !l.products) return;
+    var m = {}; l.products.forEach(function (p) { if (p.used && p.desc && p.desc.indexOf("[PLAN:") >= 0) m[p.id] = p; });
+    if (!Object.keys(m).length) return;
+    var c = leer();
+    document.querySelectorAll("article.card").forEach(function (card) {
+      var a = card.querySelector('a.card-img[href^="#/producto/"]'); if (!a) return;
+      var p = m[a.getAttribute("href").slice(11)]; if (!p) return;
+      var id = (p.desc.match(/\[PLAN:(\w+)/) || [])[1], pl = porId(id, c);
+      if (!pl || pl.id === "normal" || Date.now() > (+p.added || 0) + pl.dias * DAY) return;
+      if (!card.querySelector(".qx-dest")) {
+        var im = card.querySelector(".card-img"); if (im) { if (getComputedStyle(im).position === "static") im.style.position = "relative"; var s = document.createElement("span"); s.className = "qx-dest"; s.textContent = "⭐ Destacado"; im.appendChild(s); }
+      }
+      var par = card.parentElement; if (par && par.firstElementChild !== card && !card.__qxTop) { card.__qxTop = 1; par.insertBefore(card, par.firstElementChild); }
+    });
+  }
+
+  var tm = null;
+  function pasar() { tm = null; try { formulario(); textos(); destacar(); } catch (e) { /* nada */ } }
+  function programar() { if (tm) return; tm = setTimeout(pasar, 120); }
+  function iniciar() { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); programar(); }
+  if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
+
+  /* ---- panel del administrador: comisión y cuotas ---- */
+  window.__crixoShPanel = function (panel) {
+    if (panel.querySelector("#qx-sh")) return;
+    var api = window.CRIXO_API, np = panel.querySelector("#np-name");
+    if (!api || !api.role || api.role() !== "administrador" || !np) return;
+    var host = panel.querySelector("#qx-iph") || np.closest(".ap-card"); if (!host) return;
+    var c = leer(), card = document.createElement("div"); card.id = "qx-sh"; card.className = "ap-card qx-new";
+    function campo(k, t, v) { return '<label>' + t + '<input type="text" class="sh-i" data-k="' + k + '" inputmode="numeric" value="' + esc(v) + '"></label>'; }
+    card.innerHTML = '<h3>🤝 Segunda mano: comisión y planes</h3><p class="ap-muted">La comisión se descuenta al vender. Las cuotas las paga el vendedor para destacar su anuncio. Cámbialas cuando quieras: se ven en la tienda en cuanto guardas.</p>' +
+      campo("pct", "Comisión al vender (%)", c.pct) + campo("top7", "Cuota plan TOP 7 días (XAF)", c.fees.top7) + campo("top30", "Cuota plan TOP 30 días (XAF)", c.fees.top30) + campo("boost28", "Cuota plan Boost Premium 28 días (XAF)", c.fees.boost28) +
+      '<button type="button" class="ap-b" data-sh="guardar">Guardar</button><p class="m" style="margin:6px 0 0;font-size:13px"></p>';
+    host.insertAdjacentElement("afterend", card);
+    card.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-sh=guardar]"); if (!b) return;
+      var msg = card.querySelector(".m"), v = {};
+      card.querySelectorAll(".sh-i").forEach(function (i) { v[i.getAttribute("data-k")] = String(i.value).replace(/[^\d]/g, ""); });
+      if (v.pct === "" || +v.pct > 90) { msg.style.color = "#b3261e"; msg.textContent = "La comisión debe estar entre 0 y 90."; return; }
+      var body = { pct: +v.pct, fees: { top7: +v.top7 || 0, top30: +v.top30 || 0, boost28: +v.boost28 || 0 } };
+      msg.style.color = ""; msg.textContent = "Guardando…";
+      api.req("PUT", "/secondhand-config", body).then(function (r) {
+        var n = limpio(r && r.config ? r.config : body); guardar(n); aplicarCfg();
+        msg.style.color = "#1b7a3a"; msg.textContent = "Guardado. Ya se ve así en la tienda.";
+      }).catch(function (e) { msg.style.color = "#b3261e"; msg.textContent = "No se pudo guardar: " + ((e && (e.message || e.mensaje)) || "inténtalo otra vez"); });
     });
   };
 })();
