@@ -1687,10 +1687,11 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function xaf(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " XAF"; }
   function limpio(c) {
-    var o = { pct: DEF.pct, fees: Object.assign({}, DEF.fees) };
+    var o = { pct: DEF.pct, fees: Object.assign({ normal: 0 }, DEF.fees), pay: "" };
     if (c && typeof c === "object") {
       if (+c.pct >= 0 && +c.pct <= 90 && c.pct !== "" && c.pct != null) o.pct = +c.pct;
-      ["top7", "top30", "boost28"].forEach(function (k) { if (c.fees && +c.fees[k] >= 0 && c.fees[k] !== "" && c.fees[k] != null) o.fees[k] = +c.fees[k]; });
+      if (c.pay_number != null) o.pay = String(c.pay_number).slice(0, 40); else if (c.pay != null) o.pay = String(c.pay).slice(0, 40);
+      ["normal", "top7", "top30", "boost28"].forEach(function (k) { if (c.fees && +c.fees[k] >= 0 && c.fees[k] !== "" && c.fees[k] != null) o.fees[k] = +c.fees[k]; });
     }
     return o;
   }
@@ -1766,14 +1767,16 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   /* ---- anuncios con plan: insignia y primeros de la lista ---- */
   function destacar() {
     var l = window.CRIXO2; if (!l || !l.products) return;
-    var m = {}; l.products.forEach(function (p) { if (p.used && p.desc && p.desc.indexOf("[PLAN:") >= 0) m[p.id] = p; });
+    var m = {}, srv = window.__crixoShMeta || {}; l.products.forEach(function (p) { if (srv[p.id]) m[p.id] = p; else if (p.used && p.desc && p.desc.indexOf("[PLAN:") >= 0) m[p.id] = p; });
     if (!Object.keys(m).length) return;
     var c = leer();
     document.querySelectorAll("article.card").forEach(function (card) {
       var a = card.querySelector('a.card-img[href^="#/producto/"]'); if (!a) return;
-      var p = m[a.getAttribute("href").slice(11)]; if (!p) return;
-      var id = (p.desc.match(/\[PLAN:(\w+)/) || [])[1], pl = porId(id, c);
-      if (!pl || pl.id === "normal" || Date.now() > (+p.added || 0) + pl.dias * DAY) return;
+      var pid = a.getAttribute("href").slice(11), p = m[pid]; if (!p) return;
+      var pl, fin;
+      if (srv[pid]) { pl = porId(srv[pid].plan, c); fin = srv[pid].expira || 0; }
+      else { pl = porId((p.desc.match(/\[PLAN:(\w+)/) || [])[1], c); fin = pl ? (+p.added || 0) + pl.dias * DAY : 0; }
+      if (!pl || pl.id === "normal" || Date.now() > fin) return;
       if (!card.querySelector(".qx-dest")) {
         var im = card.querySelector(".card-img"); if (im) { if (getComputedStyle(im).position === "static") im.style.position = "relative"; var s = document.createElement("span"); s.className = "qx-dest"; s.textContent = "⭐ Destacado"; im.appendChild(s); }
       }
@@ -1789,6 +1792,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
 
   /* ---- panel del administrador: comisión y cuotas ---- */
   window.__crixoShPanel = function (panel) {
+    try { if (window.__crixoShPend) window.__crixoShPend(panel); } catch (e) { /* nada */ }
     if (panel.querySelector("#qx-sh")) return;
     var api = window.CRIXO_API, np = panel.querySelector("#np-name");
     if (!api || !api.role || api.role() !== "administrador" || !np) return;
@@ -1796,7 +1800,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var c = leer(), card = document.createElement("div"); card.id = "qx-sh"; card.className = "ap-card qx-new";
     function campo(k, t, v) { return '<label>' + t + '<input type="text" class="sh-i" data-k="' + k + '" inputmode="numeric" value="' + esc(v) + '"></label>'; }
     card.innerHTML = '<h3>🤝 Segunda mano: comisión y planes</h3><p class="ap-muted">La comisión se descuenta al vender. Las cuotas las paga el vendedor para destacar su anuncio. Cámbialas cuando quieras: se ven en la tienda en cuanto guardas.</p>' +
-      campo("pct", "Comisión al vender (%)", c.pct) + campo("top7", "Cuota plan TOP 7 días (XAF)", c.fees.top7) + campo("top30", "Cuota plan TOP 30 días (XAF)", c.fees.top30) + campo("boost28", "Cuota plan Boost Premium 28 días (XAF)", c.fees.boost28) +
+      campo("pct", "Comisión al vender (%)", c.pct) + campo("pay", "Número donde se envía el saldo de llamadas", c.pay || "") + campo("normal", "Cuota plan sin promoción 14 días (XAF, 0 = gratis)", c.fees.normal || 0) + campo("top7", "Cuota plan TOP 7 días (XAF)", c.fees.top7) + campo("top30", "Cuota plan TOP 30 días (XAF)", c.fees.top30) + campo("boost28", "Cuota plan Boost Premium 28 días (XAF)", c.fees.boost28) +
       '<button type="button" class="ap-b" data-sh="guardar">Guardar</button><p class="m" style="margin:6px 0 0;font-size:13px"></p>';
     host.insertAdjacentElement("afterend", card);
     card.addEventListener("click", function (ev) {
@@ -1804,12 +1808,285 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       var msg = card.querySelector(".m"), v = {};
       card.querySelectorAll(".sh-i").forEach(function (i) { v[i.getAttribute("data-k")] = String(i.value).replace(/[^\d]/g, ""); });
       if (v.pct === "" || +v.pct > 90) { msg.style.color = "#b3261e"; msg.textContent = "La comisión debe estar entre 0 y 90."; return; }
-      var body = { pct: +v.pct, fees: { top7: +v.top7 || 0, top30: +v.top30 || 0, boost28: +v.boost28 || 0 } };
+      var body = { pct: +v.pct, pay_number: String((card.querySelector("[data-k=pay]") || {}).value || "").replace(/[^0-9+ ]/g, "").trim(), fees: { normal: +v.normal || 0, top7: +v.top7 || 0, top30: +v.top30 || 0, boost28: +v.boost28 || 0 } };
       msg.style.color = ""; msg.textContent = "Guardando…";
       api.req("PUT", "/secondhand-config", body).then(function (r) {
         var n = limpio(r && r.config ? r.config : body); guardar(n); aplicarCfg();
         msg.style.color = "#1b7a3a"; msg.textContent = "Guardado. Ya se ve así en la tienda.";
       }).catch(function (e) { msg.style.color = "#b3261e"; msg.textContent = "No se pudo guardar: " + ((e && (e.message || e.mensaje)) || "inténtalo otra vez"); });
     });
+  };
+})();
+
+/* === Vender de segunda mano con el servidor: fotos, plan de días, pago con saldo y confirmación del equipo (30 dic 2026) ===
+   El vendedor sube su anuncio (hasta 4 fotos), elige los días, paga la cuota del plan con saldo de llamadas y pulsa «Ya envié el saldo».
+   El secretario de su ciudad (o el administrador) confirma que llegó el saldo y el anuncio se publica los días elegidos. */
+(function () {
+  "use strict";
+  var DAY = 86400000, S = { tab: "nuevo", d: { name: "", sub: "", cond: "", price: "", desc: "", plan: "normal" }, fotos: [], cfg: null, mine: null, busy: false, msg: "", err: "", ok: null, meta: {}, metaT: 0 };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function xaf(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " XAF"; }
+  function fecha(ms) { try { return new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short" }); } catch (e) { return ""; } }
+  function api() { return window.CRIXO_API; }
+  function base() { return String((window.CRIXO_CONFIG || {}).apiBase || "").replace(/\/+$/, ""); }
+  var DEFCFG = { pct: 30, fees: { normal: 0, top7: 1500, top30: 5000, boost28: 12000 }, pay_number: "" };
+  var PLANES = [
+    { id: "normal", nombre: "Sin promoción", dias: 14, txt: "Tu anuncio sale en la lista normal. Para empezar." },
+    { id: "top7", nombre: "Plan TOP", dias: 7, txt: "Tu anuncio sale destacado, arriba de las listas." },
+    { id: "top30", nombre: "Plan TOP", dias: 30, txt: "Destacado arriba durante un mes entero." },
+    { id: "boost28", nombre: "Plan Boost Premium", dias: 28, txt: "Destacado durante 28 días. Ideal si vendes varias cosas." }
+  ];
+  function cfg() { return S.cfg || DEFCFG; }
+  function cuota(id) { var f = cfg().fees || {}; return +f[id] || 0; }
+  function estilo() {
+    if (document.getElementById("qx-sv-css")) return;
+    var st = document.createElement("style"); st.id = "qx-sv-css";
+    st.textContent = "#qx-sv{margin:6px 0 24px}#qx-sv .tabs{display:flex;gap:8px;margin:12px 0}#qx-sv .tabs button{flex:1;padding:10px;border-radius:12px;border:1.5px solid #c9d3ec;background:#fff;color:#0b1633;font:inherit;font-weight:700}#qx-sv .tabs button.on{background:#14213d;color:#fff;border-color:#14213d}" +
+      "#qx-sv .card{background:#fff;border:1px solid #d9e1f2;border-radius:16px;padding:14px;margin:12px 0;color:#0b1633}#qx-sv label.f{display:block;margin:10px 0;font-weight:600;font-size:14px}#qx-sv .fi{width:100%;box-sizing:border-box;font:inherit;padding:11px;border:1px solid #c9d3ec;border-radius:12px;background:#fff;color:#0b1633;margin-top:4px}#qx-sv textarea.fi{min-height:84px}" +
+      "#qx-sv .fotos{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#qx-sv .th{position:relative;width:78px;height:78px;border-radius:12px;overflow:hidden;background:#eef2fb}#qx-sv .th img{width:100%;height:100%;object-fit:cover}#qx-sv .th b{position:absolute;left:0;bottom:0;right:0;background:rgba(20,33,61,.8);color:#fff;font-size:10px;text-align:center}#qx-sv .th button{position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px;line-height:1;padding:0}" +
+      "#qx-sv .add{width:78px;height:78px;border-radius:12px;border:2px dashed #9fb0cc;background:transparent;color:#5a6b8c;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;cursor:pointer}" +
+      "#qx-sv .pl{display:block;border:1.5px solid #c9d3ec;border-radius:14px;padding:10px 12px;margin:8px 0;cursor:pointer;background:#fff;color:#0b1633}#qx-sv .pl.on{border-color:#1b7a3a;background:#e8f6ec}#qx-sv .pl b{display:flex;justify-content:space-between;gap:8px}#qx-sv .pl small{display:block;margin-top:3px;color:#5a6b8c}#qx-sv .pl input{all:revert;width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px;accent-color:#1b7a3a}" +
+      "#qx-sv .sum{background:#f2f6ff;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}#qx-sv .sum div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}#qx-sv .sum .t{font-weight:800;border-top:1px solid #c9d3ec;margin-top:4px;padding-top:6px}" +
+      "#qx-sv .btn{display:block;width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:0;background:#1f4fd8;color:#fff;font:inherit;font-weight:800;font-size:16px;margin-top:10px}#qx-sv .btn.sec{background:#e8eefc;color:#14213d}#qx-sv .btn.mini{display:inline-block;width:auto;padding:8px 12px;font-size:14px;margin:6px 6px 0 0}#qx-sv .btn:disabled{opacity:.55}" +
+      "#qx-sv .err{color:#b3261e;font-size:14px;margin:8px 0}#qx-sv .okm{color:#1b7a3a;font-size:14px;margin:8px 0}#qx-sv .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#eef2fb;color:#14213d}#qx-sv .pill.g{background:#d9f3e1;color:#0f6b2e}#qx-sv .pill.y{background:#fff0c9;color:#7a5a00}#qx-sv .pill.r{background:#fde1df;color:#9b1c14}" +
+      "#qx-sv .it{display:flex;gap:10px}#qx-sv .it img{width:70px;height:70px;border-radius:12px;object-fit:cover;background:#eef2fb}#qx-sv .it .in{flex:1;min-width:0}#qx-sv .it small{display:block;color:#5a6b8c;margin-top:2px}#qx-sv .pay{background:#fff8e1;border:1.5px solid #f0c84b;border-radius:14px;padding:12px;margin:10px 0}#qx-sv .pay .num{font-size:22px;font-weight:900;letter-spacing:.5px;margin:6px 0}" +
+      ":root[data-eff=dark] #qx-sv .card,:root[data-eff=dark] #qx-sv .pl{background:#121c30;border-color:#243249;color:#e8eefc}:root[data-eff=dark] #qx-sv .pl.on{background:#12301f;border-color:#3aa760}:root[data-eff=dark] #qx-sv .fi{background:#0f1b3a;color:#e8eefc;border-color:#2b3c5e}:root[data-eff=dark] #qx-sv .sum{background:#0f1b3a}:root[data-eff=dark] #qx-sv .tabs button{background:#121c30;color:#e8eefc;border-color:#2b3c5e}:root[data-eff=dark] #qx-sv .tabs button.on{background:#1f4fd8;border-color:#1f4fd8}:root[data-eff=dark] #qx-sv .pay{background:#2a2410;border-color:#8a6d12}:root[data-eff=dark] #qx-sv .pill{background:#1a2740;color:#dbe7ff}:root[data-eff=dark] #qx-sv .pl small,:root[data-eff=dark] #qx-sv .it small{color:#9fb0cc}:root[data-eff=dark] #qx-sv .btn.sec{background:#1a2740;color:#dbe7ff}" +
+      ".qx-shinfo{margin:12px 0;padding:10px 12px;border-radius:12px;background:#f2f6ff;font-size:14px}:root[data-eff=dark] .qx-shinfo{background:#0f1b3a}";
+    document.head.appendChild(st);
+  }
+
+  /* ---- fotos: reducir en el móvil antes de subir ---- */
+  function reducir(file) {
+    return new Promise(function (ok, no) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 1100 / Math.max(w, h)), c = document.createElement("canvas"), x;
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        var q = 0.86, intentar = function () { c.toBlob(function (b) { if (!b) return no(new Error("No se pudo preparar la foto.")); if (b.size > 560 * 1024 && q > 0.4) { q -= 0.12; return intentar(); } if (b.size > 590 * 1024) return no(new Error("La foto es demasiado grande.")); ok(b); }, "image/jpeg", q); };
+        intentar();
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); no(new Error("No se pudo leer esa foto. Prueba con otra.")); };
+      im.src = url;
+    });
+  }
+  function subirFoto(blob) {
+    var a = api();
+    return fetch(base() + "/listings/photo", { method: "POST", headers: { authorization: "Bearer " + a.token(), "content-type": "image/jpeg" }, body: blob }).then(function (r) {
+      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { /* nada */ } if (!r.ok) throw new Error((j && j.mensaje) || "No se pudo subir la foto."); return j; });
+    }, function () { throw new Error("No hay conexión con el servidor."); });
+  }
+
+  /* ---- cálculos (igual que el servidor) ---- */
+  function calculo() {
+    var p = Math.round(+String(S.d.price).replace(/[^\d]/g, "")) || 0, sh = (window.CRIXO2 && window.CRIXO2.secondHand) || {}, buyer = sh.buyerPct != null ? +sh.buyerPct : 5;
+    var web = Math.round(p * (1 + buyer / 100)), fee = Math.max(1000, Math.round(web * cfg().pct / 100));
+    return { p: p, web: web, fee: fee, recibe: web - fee, buyer: buyer };
+  }
+
+  /* ---- pantalla de vender ---- */
+  function subsOpts() {
+    var c = ((window.CRIXO2 && window.CRIXO2.categories) || []).filter(function (x) { return x && x.id === "segunda-mano"; })[0], subs = ((c && c.subs) || []).filter(function (s) { return s && s[0] && String(s[0]).charAt(0) !== "_"; });
+    return '<option value="">Elige el tipo…</option>' + subs.map(function (s) { return '<option value="' + esc(s[0]) + '"' + (S.d.sub === s[0] ? " selected" : "") + ">" + esc(s[1]) + "</option>"; }).join("");
+  }
+  function condOpts() {
+    var cs = (window.CRIXO2 && window.CRIXO2.secondHand && window.CRIXO2.secondHand.conditions) || ["Como nuevo", "Muy bueno", "Bueno", "Con desgaste"];
+    return cs.map(function (c) { return "<option" + (S.d.cond === c || (!S.d.cond && c === cs[0]) ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("");
+  }
+  function htmlNuevo() {
+    var c = calculo(), plan = PLANES.filter(function (p) { return p.id === S.d.plan; })[0] || PLANES[0], fee = cuota(plan.id);
+    var th = S.fotos.map(function (f, i) { return '<div class="th"><img src="' + f.url + '" alt="">' + (i === 0 ? "<b>Principal</b>" : "") + '<button type="button" data-v="quitar" data-i="' + i + '" aria-label="Quitar foto">×</button></div>'; }).join("");
+    var add = S.fotos.length < 4 ? '<label class="add">+ Foto<br>(' + (4 - S.fotos.length) + ' libres)<input id="qv-pf" type="file" accept="image/*" multiple hidden></label>' : "";
+    return '<div class="card"><label class="f">¿Qué vendes?<input class="fi" id="qv-n" maxlength="100" placeholder="Ej. Samsung Galaxy A12 64 GB" value="' + esc(S.d.name) + '"></label>' +
+      '<label class="f">Tipo de artículo<select class="fi" id="qv-s">' + subsOpts() + "</select></label>" +
+      '<label class="f">Estado<select class="fi" id="qv-c">' + condOpts() + "</select></label>" +
+      '<label class="f">Tu precio (XAF)<input class="fi" id="qv-p" inputmode="numeric" placeholder="Lo que quieres recibir como base" value="' + esc(S.d.price) + '"></label>' +
+      '<label class="f">Descripción<textarea class="fi" id="qv-d" maxlength="1500" placeholder="Estado real, accesorios incluidos, motivo de venta…">' + esc(S.d.desc) + "</textarea></label>" +
+      '<div class="f" style="font-weight:600;font-size:14px">Fotos (de 1 a 4)</div><div class="fotos">' + th + add + "</div>" +
+      '<p class="ap-muted" style="font-size:13px;margin:0">La primera foto es la principal. Usa buena luz y muestra el artículo de frente.</p></div>' +
+      '<div class="card"><b>¿Cuántos días quieres que esté publicado?</b>' + PLANES.map(function (p) {
+        var f = cuota(p.id); return '<label class="pl' + (p.id === S.d.plan ? " on" : "") + '"><b><span><input type="radio" name="qvplan" value="' + p.id + '"' + (p.id === S.d.plan ? " checked" : "") + ">" + esc(p.nombre) + " · " + p.dias + ' días</span><span>' + (f > 0 ? xaf(f) : "Gratis") + "</span></b><small>" + esc(p.txt) + "</small></label>";
+      }).join("") + "</div>" +
+      '<div class="sum"><div><span>Tu precio</span><b>' + (c.p ? xaf(c.p) : "—") + "</b></div><div><span>Precio en la tienda (+" + c.buyer + " %)</span><b>" + (c.p ? xaf(c.web) : "—") + "</b></div><div><span>Comisión de CRIXOBAY al vender (" + cfg().pct + " %)</span><b>" + (c.p ? "−" + xaf(c.fee) : "—") + '</b></div><div class="t"><span>Recibes si se vende</span><b>' + (c.p ? xaf(c.recibe) : "—") + "</b></div>" +
+      "<div><span>Cuota del plan (se paga ahora)</span><b>" + (fee > 0 ? xaf(fee) : "Gratis") + "</b></div></div>" +
+      (S.err ? '<p class="err" role="alert">' + esc(S.err) + "</p>" : "") + (S.msg ? '<p class="okm">' + esc(S.msg) + "</p>" : "") +
+      '<button type="button" class="btn" data-v="enviar"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Enviando…" : fee > 0 ? "Crear anuncio y pagar el plan" : "Enviar mi anuncio") + "</button>" +
+      '<p class="ap-muted" style="font-size:13px">' + (fee > 0 ? "Después te mostramos a qué número enviar el saldo de llamadas. Tu anuncio se publica cuando el equipo confirme que llegó." : "El equipo lo revisa y lo publica. No pagas nada ahora.") + " La comisión solo se cobra si se vende. Los artículos de segunda mano no admiten devolución.</p>";
+  }
+  function htmlPago(r) {
+    var num = r.pay_number || cfg().pay_number || "";
+    return '<div class="pay"><b>Paso 1 · Envía saldo de llamadas</b><div class="num">' + (num ? esc(num) : "El equipo te dirá el número") + "</div><div>Cantidad: <b>" + xaf(r.plan_fee) + "</b></div>" +
+      '<p style="margin:6px 0 0;font-size:13px">Envía exactamente esa cantidad en saldo (crédito para llamar) a ese número. Pon como referencia tu código: <b>' + esc(r.code) + "</b>.</p></div>" +
+      '<div class="pay" style="background:#eef7ff;border-color:#9ccbff"><b>Paso 2 · Avísanos</b><p style="margin:6px 0 0;font-size:13px">Cuando lo hayas enviado, pulsa el botón. Puedes escribir la referencia o los últimos números del mensaje de confirmación.</p>' +
+      '<input class="fi" data-v="ref" data-id="' + esc(r.id) + '" maxlength="40" placeholder="Referencia (opcional)"><button type="button" class="btn" data-v="pagado" data-id="' + esc(r.id) + '">Ya envié el saldo</button></div>';
+  }
+  function etiqueta(it) {
+    var m = { esperando_pago: ["Esperando tu pago", "y"], pago_reportado: ["Pago en revisión", "y"], en_revision: ["En revisión", "y"], publicado: ["Publicado", "g"], vendido: ["Vendido 🎉", "g"], caducado: ["Caducado", ""], rechazado: ["Rechazado", "r"], retirado: ["Retirado", ""] }[it.state] || [it.state, ""];
+    return '<span class="pill ' + m[1] + '">' + m[0] + "</span>";
+  }
+  function htmlMis() {
+    if (S.mine == null) return '<p class="ap-muted">Cargando tus anuncios…</p>';
+    if (!S.mine.length) return '<div class="card">Todavía no has publicado nada. Pulsa «Nuevo anuncio» y sube tu primer artículo.</div>';
+    return S.mine.map(function (it) {
+      var det = "";
+      if (it.state === "publicado") { var left = Math.max(0, Math.ceil((it.expires_at - Date.now()) / DAY)); det = "Visible hasta el " + fecha(it.expires_at) + " (" + left + (left === 1 ? " día" : " días") + ")"; }
+      else if (it.state === "esperando_pago") det = "Envía " + xaf(it.plan_fee) + " en saldo al " + esc(it.pay_number || cfg().pay_number || "número que te indicará el equipo") + " · ref. " + esc(it.code);
+      else if (it.state === "pago_reportado") det = "El equipo está comprobando tu pago. Te avisamos al publicarlo.";
+      else if (it.state === "en_revision") det = "El equipo lo está revisando.";
+      else if (it.state === "rechazado") det = "Motivo: " + esc(it.note || "sin detalle");
+      else if (it.state === "vendido") det = "Recibirás " + xaf((it.web_price || 0) - (it.fee || 0)) + " cuando se entregue el pedido.";
+      var acts = "";
+      if (it.state === "esperando_pago") acts += '<button type="button" class="btn mini" data-v="verpago" data-id="' + esc(it.id) + '">Ya pagué / ver cómo pagar</button>';
+      if (["esperando_pago", "pago_reportado", "en_revision", "publicado"].indexOf(it.state) >= 0) acts += '<button type="button" class="btn mini sec" data-v="retirar" data-id="' + esc(it.id) + '">Retirar</button>';
+      return '<div class="card"><div class="it"><img src="' + esc((it.photos || [])[0] || "") + '" alt=""><div class="in"><b>' + esc(it.name) + "</b><div>" + etiqueta(it) + "</div><small>" + esc(it.code) + " · en tienda " + xaf(it.web_price) + " · plan " + it.days + " días" + (it.plan_fee ? " · cuota " + xaf(it.plan_fee) : "") + "</small></div></div>" + (det ? '<p style="margin:8px 0 0;font-size:14px">' + det + "</p>" : "") + '<div id="qv-x-' + esc(it.id) + '"></div>' + acts + "</div>";
+    }).join("");
+  }
+  function pintar() {
+    var box = document.getElementById("qx-sv"); if (!box) return;
+    var act = document.activeElement, id = act && act.id, ss = act && act.selectionStart;
+    var cuerpo;
+    if (S.ok) cuerpo = '<div class="card"><b>✅ ¡Anuncio creado!</b><p style="margin:6px 0">Código <b>' + esc(S.ok.code) + "</b> · plan " + S.ok.days + " días.</p>" + (S.ok.plan_fee > 0 ? htmlPago(S.ok) : "<p>El equipo lo revisará y lo publicará pronto. Te avisaremos aquí.</p>") + '<button type="button" class="btn sec" data-v="otro">Subir otro artículo</button></div>';
+    else cuerpo = S.tab === "nuevo" ? htmlNuevo() : htmlMis();
+    var n = S.mine ? S.mine.filter(function (i) { return ["esperando_pago", "pago_reportado", "en_revision", "publicado"].indexOf(i.state) >= 0; }).length : 0;
+    box.innerHTML = '<p class="muted">Sube tu artículo con fotos, elige cuántos días quieres que esté publicado y paga la cuota con saldo de llamadas. Cuando el equipo confirme tu pago, tu anuncio sale en la tienda.</p><div class="tabs"><button type="button" data-v="tab" data-t="nuevo" class="' + (S.tab === "nuevo" && !S.ok ? "on" : "") + '">Nuevo anuncio</button><button type="button" data-v="tab" data-t="mis" class="' + (S.tab === "mis" || S.ok ? "on" : "") + '">Mis anuncios' + (n ? " (" + n + ")" : "") + "</button></div>" + cuerpo;
+    if (id) { var el = document.getElementById(id); if (el) { try { el.focus(); if (ss != null && el.setSelectionRange) el.setSelectionRange(ss, ss); } catch (e) { /* nada */ } } }
+  }
+  function cargarMis() {
+    var a = api(); if (!a || !a.token()) return Promise.resolve();
+    return a.req("GET", "/listings/mine").then(function (r) { S.mine = r.items || []; if (r.config) S.cfg = r.config; pintar(); }).catch(function () { S.mine = S.mine || []; pintar(); });
+  }
+  function cargarCfg() {
+    return fetch(base() + "/secondhand-config").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.config) { S.cfg = j.config; pintar(); } }).catch(function () { /* nada */ });
+  }
+  function montar() {
+    var h1 = document.querySelector("h1.page-h"); if (!h1 || !/Vender de segunda mano/i.test(h1.textContent) || !document.getElementById("sn")) return;
+    if (document.getElementById("qx-sv")) return;
+    estilo();
+    var sib = h1.nextElementSibling; while (sib) { sib.setAttribute("data-qx-old", "1"); sib.style.display = "none"; sib = sib.nextElementSibling; }
+    var box = document.createElement("div"); box.id = "qx-sv"; h1.insertAdjacentElement("afterend", box);
+    pintar(); cargarCfg(); cargarMis();
+  }
+
+  /* ---- acciones ---- */
+  function leerCampos() {
+    var g = function (i) { var e = document.getElementById(i); return e ? e.value : null; };
+    if (g("qv-n") != null) { S.d.name = g("qv-n"); S.d.sub = g("qv-s"); S.d.cond = g("qv-c"); S.d.price = g("qv-p"); S.d.desc = g("qv-d"); }
+  }
+  document.addEventListener("input", function (ev) {
+    var t = ev.target; if (!t || !t.closest || !t.closest("#qx-sv")) return;
+    if (t.id === "qv-p") { leerCampos(); pintar(); return; }
+    if (/^qv-[ncsd]$/.test(t.id)) leerCampos();
+  });
+  document.addEventListener("change", function (ev) {
+    var t = ev.target; if (!t || !t.closest || !t.closest("#qx-sv")) return;
+    if (t.name === "qvplan") { leerCampos(); S.d.plan = t.value; pintar(); return; }
+    if (t.id === "qv-s" || t.id === "qv-c") { leerCampos(); return; }
+    if (t.id === "qv-pf") {
+      var files = Array.prototype.slice.call(t.files || []).slice(0, 4 - S.fotos.length); t.value = ""; leerCampos(); S.err = "";
+      files.reduce(function (p, f) { return p.then(function () { return reducir(f).then(function (b) { S.fotos.push({ blob: b, url: URL.createObjectURL(b) }); pintar(); }); }); }, Promise.resolve()).catch(function (e) { S.err = e.message; pintar(); });
+    }
+  });
+  function enviar() {
+    leerCampos(); S.err = ""; S.msg = "";
+    var c = calculo();
+    if (S.d.name.trim().length < 3) S.err = "Escribe qué vendes (mínimo 3 letras).";
+    else if (!S.d.sub) S.err = "Elige el tipo de artículo.";
+    else if (!(c.p >= 500)) S.err = "Pon tu precio (mínimo 500 XAF).";
+    else if (!S.fotos.length) S.err = "Sube al menos una foto.";
+    if (S.err) { pintar(); return; }
+    S.busy = true; S.msg = "Subiendo tus fotos…"; pintar();
+    var ids = [];
+    S.fotos.reduce(function (p, f, i) { return p.then(function () { S.msg = "Subiendo foto " + (i + 1) + " de " + S.fotos.length + "…"; pintar(); return subirFoto(f.blob).then(function (r) { ids.push(r.id); }); }); }, Promise.resolve()).then(function () {
+      S.msg = "Creando tu anuncio…"; pintar();
+      return api().req("POST", "/listings", { name: S.d.name.trim(), sub: S.d.sub, cond: S.d.cond || (condOpts().match(/<option[^>]*>([^<]+)/) || [])[1] || "", list_price: c.p, description: S.d.desc.trim(), plan: S.d.plan, photos: ids });
+    }).then(function (r) {
+      S.ok = r; S.busy = false; S.msg = ""; S.fotos.forEach(function (f) { try { URL.revokeObjectURL(f.url); } catch (e) { /* nada */ } });
+      S.fotos = []; S.d = { name: "", sub: "", cond: "", price: "", desc: "", plan: "normal" }; pintar(); cargarMis();
+    }).catch(function (e) { S.busy = false; S.msg = ""; S.err = (e && e.message) || "No se pudo crear el anuncio."; pintar(); });
+  }
+  function accion(btn) {
+    var v = btn.getAttribute("data-v"), id = btn.getAttribute("data-id");
+    if (v === "tab") { leerCampos(); S.ok = null; S.tab = btn.getAttribute("data-t"); S.err = ""; pintar(); if (S.tab === "mis") cargarMis(); return; }
+    if (v === "quitar") { leerCampos(); var f = S.fotos.splice(+btn.getAttribute("data-i"), 1)[0]; if (f) try { URL.revokeObjectURL(f.url); } catch (e) { /* nada */ } pintar(); return; }
+    if (v === "enviar") return enviar();
+    if (v === "otro") { S.ok = null; S.tab = "nuevo"; pintar(); return; }
+    if (v === "verpago") {
+      var it = (S.mine || []).filter(function (x) { return x.id === id; })[0], slot = document.getElementById("qv-x-" + id); if (it && slot) slot.innerHTML = htmlPago(Object.assign({ pay_number: cfg().pay_number }, it)); return;
+    }
+    if (v === "pagado") {
+      var inp = document.querySelector('#qx-sv input[data-v="ref"][data-id="' + id + '"]'); btn.disabled = true;
+      api().req("POST", "/listings/" + encodeURIComponent(id) + "/paid", { ref: inp ? inp.value.trim() : "" }).then(function () { S.ok = null; S.tab = "mis"; S.err = ""; return cargarMis(); }).then(function () { S.msg = ""; }).catch(function (e) { btn.disabled = false; alert((e && e.message) || "No se pudo avisar. Inténtalo otra vez."); });
+      return;
+    }
+    if (v === "retirar") {
+      if (!confirm("¿Retirar este anuncio? Si ya pagaste el plan, no se devuelve.")) return;
+      api().req("POST", "/listings/" + encodeURIComponent(id) + "/withdraw", {}).then(function () { return cargarMis(); }).catch(function (e) { alert((e && e.message) || "No se pudo retirar."); });
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest("#qx-sv [data-v]"); if (!b || b.tagName === "INPUT") return; ev.preventDefault(); accion(b);
+  });
+
+  /* ---- información de segunda mano en la ficha y anuncios destacados ---- */
+  function traerMeta(fuerza) {
+    var b = base(); if (!b || !window.fetch) return;
+    if (!fuerza && Date.now() - S.metaT < 60000) return; S.metaT = Date.now();
+    fetch(b + "/catalog?category=segunda-mano&limit=100").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.products) return; var m = {};
+      j.products.forEach(function (p) { if (p.extra && (p.extra.plan || p.extra.segunda_mano_id)) m[p.id] = { plan: p.extra.plan || "normal", expira: +p.extra.expira || 0, cond: p.extra.cond || "", codigo: p.extra.codigo || "" }; });
+      S.meta = m; window.__crixoShMeta = m;
+    }).catch(function () { /* nada */ });
+  }
+  function ficha() {
+    var m = location.hash.match(/^#\/producto\/([^/?#]+)/); if (!m) return;
+    var info = S.meta[decodeURIComponent(m[1])]; if (!info || document.querySelector(".qx-shinfo")) return;
+    var sec = Array.prototype.slice.call(document.querySelectorAll(".sec")).filter(function (x) { var h = x.querySelector("h3"); return h && /Descripci/i.test(h.textContent); })[0]; if (!sec) return;
+    estilo();
+    sec.insertAdjacentHTML("afterend", '<div class="qx-shinfo">♻️ <b>Artículo de segunda mano</b>' + (info.cond ? " · Estado: " + esc(info.cond) : "") + (info.codigo ? " · " + esc(info.codigo) : "") + (info.expira ? " · Anunciado hasta el " + fecha(info.expira) : "") + ". No admite devolución.</div>");
+  }
+  var tm = null;
+  function pasar() { tm = null; try { montar(); ficha(); } catch (e) { /* nada */ } }
+  function programar() { if (tm) return; tm = setTimeout(pasar, 150); }
+  function iniciar() { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); window.addEventListener("hashchange", function () { traerMeta(); programar(); }); traerMeta(true); programar(); }
+  if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
+
+  /* ---- panel del equipo: anuncios por revisar ---- */
+  window.__crixoShPend = function (panel) {
+    var a = api(), np = panel.querySelector("#np-name"); if (!a || !np || panel.querySelector("#qx-pend")) return;
+    var r = a.role && a.role(); if (r !== "administrador" && r !== "secretario") return;
+    var host = np.closest(".ap-card"); if (!host) return; estilo();
+    var card = document.createElement("div"); card.id = "qx-pend"; card.className = "ap-card qx-new";
+    card.innerHTML = '<h3>📥 Anuncios por revisar <span class="qp-n"></span></h3><p class="ap-muted">Vendedores que subieron un artículo. Si el plan tiene cuota, confirma primero que te llegó el saldo de llamadas y entonces publica.</p><div class="qp-l ap-muted">Cargando…</div><button type="button" class="ap-b" data-qp="recargar">Actualizar</button>';
+    host.insertAdjacentElement("beforebegin", card);
+    function lista(items) {
+      var L = card.querySelector(".qp-l"); card.querySelector(".qp-n").textContent = items.length ? "(" + items.length + ")" : "";
+      if (!items.length) { L.className = "qp-l ap-muted"; L.textContent = "No hay anuncios pendientes."; return; }
+      L.className = "qp-l";
+      L.innerHTML = items.map(function (it) {
+        var pago = it.plan_fee > 0 ? (it.state === "pago_reportado" ? "💰 Dice que pagó " + xaf(it.plan_fee) + (it.pay_ref ? " · ref. " + esc(it.pay_ref) : "") : "⏳ Aún no ha avisado del pago (" + xaf(it.plan_fee) + ")") : "Plan gratis";
+        var wa = String(it.seller_phone || "").replace(/[^\d]/g, "");
+        return '<div class="ap-card" style="margin:8px 0" data-id="' + esc(it.id) + '"><b>' + esc(it.name) + "</b> · " + esc(it.code) + '<div class="ap-muted">' + esc(it.seller_name || "") + (it.city ? " · " + esc(it.city) : "") + (it.seller_phone ? " · " + esc(it.seller_phone) : "") + "</div>" +
+          '<div style="display:flex;gap:6px;margin:6px 0">' + (it.photos || []).map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px"></a>'; }).join("") + "</div>" +
+          "<div>Precio del vendedor " + xaf(it.list_price) + " · en tienda " + xaf(it.web_price) + " · plan " + it.days + ' días</div><div style="margin:4px 0"><b>' + pago + "</b></div>" + (it.description ? '<div class="ap-muted" style="margin:4px 0">' + esc(it.description) + "</div>" : "") +
+          '<button type="button" class="ap-b" data-qp="ok" data-id="' + esc(it.id) + '" data-fee="' + (it.plan_fee || 0) + '">✅ ' + (it.plan_fee > 0 ? "Confirmar pago y publicar" : "Publicar") + '</button> <button type="button" class="ap-b" style="background:#b3261e" data-qp="no" data-id="' + esc(it.id) + '">Rechazar</button>' +
+          (wa ? ' <a class="ap-b" style="text-decoration:none;display:inline-block" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : "") + '<p class="qp-m" style="margin:6px 0 0;font-size:13px"></p></div>';
+      }).join("");
+    }
+    function cargar() { a.req("GET", "/listings/pending").then(function (r) { lista(r.items || []); }).catch(function (e) { var L = card.querySelector(".qp-l"); L.className = "qp-l"; L.innerHTML = '<span style="color:#b3261e">No se pudo cargar: ' + esc((e && e.message) || "sin conexión") + "</span>"; }); }
+    card.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-qp]"); if (!b) return; var k = b.getAttribute("data-qp"), id = b.getAttribute("data-id");
+      if (k === "recargar") return cargar();
+      var item = b.closest("[data-id]"), msg = item && item.querySelector(".qp-m");
+      function di(t, e) { if (msg) { msg.textContent = t; msg.style.color = e ? "#b3261e" : "#1b7a3a"; } }
+      if (k === "ok") {
+        var fee = +b.getAttribute("data-fee") || 0;
+        if (fee > 0 && !confirm("¿Ya te llegaron " + xaf(fee) + " en saldo de llamadas de este vendedor? Si no, no lo publiques.")) return;
+        b.disabled = true; di("Publicando…");
+        a.req("POST", "/listings/" + encodeURIComponent(id) + "/decision", { decision: "confirmar" }).then(function () { di("Publicado. Ya se ve en la tienda."); setTimeout(cargar, 900); }).catch(function (e) { b.disabled = false; di((e && e.message) || "No se pudo publicar.", true); });
+      } else if (k === "no") {
+        var nota = prompt("¿Por qué lo rechazas? (el vendedor lo verá)"); if (!nota || nota.trim().length < 3) return;
+        a.req("POST", "/listings/" + encodeURIComponent(id) + "/decision", { decision: "rechazar", note: nota.trim() }).then(function () { di("Rechazado."); setTimeout(cargar, 700); }).catch(function (e) { di((e && e.message) || "No se pudo rechazar.", true); });
+      }
+    });
+    cargar();
   };
 })();
