@@ -1910,8 +1910,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       '<div class="sum"><div><span>Tu precio</span><b>' + (c.p ? xaf(c.p) : "—") + "</b></div>" + (c.buyer > 0 ? "<div><span>Precio en la tienda (+" + c.buyer + " %)</span><b>" + (c.p ? xaf(c.web) : "—") + "</b></div>" : "") + (+cfg().pct > 0 ? "<div><span>Comisión de CRIXOBAY al vender (" + cfg().pct + " %)</span><b>" + (c.p ? "−" + xaf(c.fee) : "—") + "</b></div>" : "") + '<div class="t"><span>' + (+cfg().pct > 0 ? "Recibes si se vende" : "Recibes al vender (sin comisión)") + '</span><b>' + (c.p ? xaf(c.recibe) : "—") + "</b></div>" +
       "<div><span>Cuota del plan (se paga ahora)</span><b>" + (fee > 0 ? xaf(fee) : "Gratis") + "</b></div></div>" +
       (S.err ? '<p class="err" role="alert">' + esc(S.err) + "</p>" : "") + (S.msg ? '<p class="okm">' + esc(S.msg) + "</p>" : "") +
-      '<button type="button" class="btn" data-v="enviar"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Enviando…" : fee > 0 ? "Crear anuncio y pagar el plan" : "Enviar mi anuncio") + "</button>" +
-      '<p class="ap-muted" style="font-size:13px">' + (fee > 0 ? "Después te mostramos a qué número enviar el saldo de llamadas. Tu anuncio se publica cuando el equipo confirme que llegó." : "El equipo lo revisa y lo publica. No pagas nada ahora.") + " " + (+cfg().pct > 0 ? "La comisión solo se cobra si se vende. " : "No cobramos comisión al vender. ") + "Los artículos de segunda mano no admiten devolución.</p>";
+      '<button type="button" class="btn" data-v="enviar"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Enviando…" : fee > 0 ? "Crear anuncio y pagar el plan" : "Publicar mi anuncio ahora") + "</button>" +
+      '<p class="ap-muted" style="font-size:13px">' + (fee > 0 ? "Después te mostramos a qué número enviar el saldo de llamadas. Tu anuncio se publica cuando el equipo confirme que llegó." : "Con el plan gratis tu anuncio se publica al instante, sin esperar a nadie. No pagas nada.") + " " + (+cfg().pct > 0 ? "La comisión solo se cobra si se vende. " : "No cobramos comisión al vender. ") + "Los artículos de segunda mano no admiten devolución.</p>";
   }
   function htmlPago(r) {
     var num = r.pay_number || cfg().pay_number || "";
@@ -1945,7 +1945,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var box = document.getElementById("qx-sv"); if (!box) return;
     var act = document.activeElement, id = act && act.id, ss = act && act.selectionStart;
     var cuerpo;
-    if (S.ok) cuerpo = '<div class="card"><b>✅ ¡Anuncio creado!</b><p style="margin:6px 0">Código <b>' + esc(S.ok.code) + "</b> · plan " + S.ok.days + " días.</p>" + (S.ok.plan_fee > 0 ? htmlPago(S.ok) : "<p>El equipo lo revisará y lo publicará pronto. Te avisaremos aquí.</p>") + '<button type="button" class="btn sec" data-v="otro">Subir otro artículo</button></div>';
+    if (S.ok) cuerpo = '<div class="card"><b>✅ ¡Anuncio creado!</b><p style="margin:6px 0">Código <b>' + esc(S.ok.code) + "</b> · plan " + S.ok.days + " días.</p>" + (S.ok.plan_fee > 0 ? htmlPago(S.ok) : (S.ok.state === "publicado" ? "<p>🎉 Tu anuncio <b>ya está publicado</b> en la tienda. Lo puedes ver y retirar en «Mis anuncios».</p>" : "<p>El equipo lo revisará y lo publicará pronto. Te avisaremos aquí.</p>")) + '<button type="button" class="btn sec" data-v="otro">Subir otro artículo</button></div>';
     else cuerpo = S.tab === "nuevo" ? htmlNuevo() : htmlMis();
     var n = S.mine ? S.mine.filter(function (i) { return ["esperando_pago", "pago_reportado", "en_revision", "publicado"].indexOf(i.state) >= 0; }).length : 0;
     box.innerHTML = '<p class="muted">Sube tu artículo con fotos, elige cuántos días quieres que esté publicado y paga la cuota con saldo de llamadas. Cuando el equipo confirme tu pago, tu anuncio sale en la tienda.</p><div class="tabs"><button type="button" data-v="tab" data-t="nuevo" class="' + (S.tab === "nuevo" && !S.ok ? "on" : "") + '">Nuevo anuncio</button><button type="button" data-v="tab" data-t="mis" class="' + (S.tab === "mis" || S.ok ? "on" : "") + '">Mis anuncios' + (n ? " (" + n + ")" : "") + "</button></div>" + cuerpo;
@@ -2117,7 +2117,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function banner(cls) {
     var d = document.createElement("section"); d.className = "qx-pvb" + (cls ? " " + cls : "");
     d.innerHTML = '<span class="qx-nuevo">NUEVO</span><h2>♻️ Vende lo que ya no usas</h2><p>Sube tu artículo en 2 minutos y llega a clientes de Malabo y Bata. Sin comisión al vender: lo que pides es lo que recibes.</p>' +
-      "<ul><li>📸 Hasta 4 fotos</li><li>✅ Lo revisa nuestro equipo</li><li>💸 0 % de comisión</li></ul>" +
+      "<ul><li>📸 Hasta 4 fotos</li><li>⚡ Se publica al instante</li><li>💸 0 % de comisión</li></ul>" +
       '<a class="go" href="#/vender">Vender ahora</a>';
     return d;
   }
@@ -2141,7 +2141,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var sv = document.getElementById("qx-sv");
     if (sv && !document.getElementById(ID_X)) {
       var x = document.createElement("div"); x.id = ID_X;
-      x.innerHTML = "<b>♻️ Convierte lo que no usas en dinero</b>Publica gratis, sin comisión. Eliges cuántos días se ve tu anuncio, el equipo lo revisa y los clientes de tu ciudad lo ven. Tu móvil, ropa, bici o electrodoméstico pueden ser de alguien más.";
+      x.innerHTML = "<b>♻️ Convierte lo que no usas en dinero</b>Publica gratis, sin comisión. Eliges cuántos días se ve tu anuncio, con el plan gratis se publica al instante y los clientes de tu ciudad lo ven. Tu móvil, ropa, bici o electrodoméstico pueden ser de alguien más.";
       sv.insertBefore(x, sv.firstChild);
     }
   }
