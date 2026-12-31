@@ -1683,7 +1683,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
 (function () {
   "use strict";
   var KEY = "crixo.shcfg", DAY = 86400000;
-  var DEF = { pct: 30, fees: { top7: 1500, top30: 5000, boost28: 12000 } };
+  var DEF = { pct: 0, fees: { top7: 1500, top30: 5000, boost28: 12000 } };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function xaf(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " XAF"; }
   function limpio(c) {
@@ -1709,7 +1709,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
 
   function aplicarCfg(l) {
     l = l || window.CRIXO2; if (!l || !l.secondHand) return;
-    var c = leer(); l.secondHand.sellerPct = c.pct; l.secondHand.feeMax = 1e9;
+    var c = leer(); l.secondHand.sellerPct = c.pct; l.secondHand.feeMax = 1e9; if (!(c.pct > 0)) { l.secondHand.buyerPct = 0; l.secondHand.feeMin = 0; }
   }
   window.__crixoShAplicar = aplicarCfg;
   function traer() {
@@ -1734,7 +1734,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function resumen(box) {
     var c = leer(), sel = box.querySelector("input:checked"), p = porId(sel ? sel.value : "normal", c) || porId("normal", c), r = box.querySelector(".rs");
     box.querySelectorAll(".pl").forEach(function (x) { x.classList.toggle("on", x.querySelector("input").checked); });
-    r.textContent = (p.fee > 0 ? "Cuota del plan: " + xaf(p.fee) + " (el equipo te dice cómo pagarla antes de destacar tu anuncio). " : "Sin cuota. ") + "Además, al vender se descuenta la comisión del " + c.pct + " %.";
+    r.textContent = (p.fee > 0 ? "Cuota del plan: " + xaf(p.fee) + " (el equipo te dice cómo pagarla antes de destacar tu anuncio). " : "Sin cuota. ") + (c.pct > 0 ? "Además, al vender se descuenta la comisión del " + c.pct + " %." : "Sin comisión al vender: lo que pidas es lo que recibes.");
   }
   function formulario() {
     var fb = document.getElementById("feeBox"); if (!fb || document.getElementById("qx-plan")) return;
@@ -1799,7 +1799,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     var host = panel.querySelector("#qx-iph") || np.closest(".ap-card"); if (!host) return;
     var c = leer(), card = document.createElement("div"); card.id = "qx-sh"; card.className = "ap-card qx-new";
     function campo(k, t, v) { return '<label>' + t + '<input type="text" class="sh-i" data-k="' + k + '" inputmode="numeric" value="' + esc(v) + '"></label>'; }
-    card.innerHTML = '<h3>🤝 Segunda mano: comisión y planes</h3><p class="ap-muted">La comisión se descuenta al vender. Las cuotas las paga el vendedor para destacar su anuncio. Cámbialas cuando quieras: se ven en la tienda en cuanto guardas.</p>' +
+    card.innerHTML = '<h3>🤝 Segunda mano: comisión y planes</h3><p class="ap-muted">Pon 0 para no cobrar comisión (ahora está así y el cliente tampoco paga recargo). Si pones un %, se descuenta al vender. Las cuotas las paga el vendedor para destacar su anuncio. Cámbialas cuando quieras: se ven en la tienda en cuanto guardas.</p>' +
       campo("pct", "Comisión al vender (%)", c.pct) + campo("pay", "Número donde se envía el saldo de llamadas", c.pay || "") + campo("normal", "Cuota plan sin promoción 14 días (XAF, 0 = gratis)", c.fees.normal || 0) + campo("top7", "Cuota plan TOP 7 días (XAF)", c.fees.top7) + campo("top30", "Cuota plan TOP 30 días (XAF)", c.fees.top30) + campo("boost28", "Cuota plan Boost Premium 28 días (XAF)", c.fees.boost28) +
       '<button type="button" class="ap-b" data-sh="guardar">Guardar</button><p class="m" style="margin:6px 0 0;font-size:13px"></p>';
     host.insertAdjacentElement("afterend", card);
@@ -1829,7 +1829,7 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   function fecha(ms) { try { return new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short" }); } catch (e) { return ""; } }
   function api() { return window.CRIXO_API; }
   function base() { return String((window.CRIXO_CONFIG || {}).apiBase || "").replace(/\/+$/, ""); }
-  var DEFCFG = { pct: 30, fees: { normal: 0, top7: 1500, top30: 5000, boost28: 12000 }, pay_number: "" };
+  var DEFCFG = { pct: 0, fees: { normal: 0, top7: 1500, top30: 5000, boost28: 12000 }, pay_number: "" };
   var PLANES = [
     { id: "normal", nombre: "Sin promoción", dias: 14, txt: "Tu anuncio sale en la lista normal. Para empezar." },
     { id: "top7", nombre: "Plan TOP", dias: 7, txt: "Tu anuncio sale destacado, arriba de las listas." },
@@ -1879,7 +1879,8 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
   /* ---- cálculos (igual que el servidor) ---- */
   function calculo() {
     var p = Math.round(+String(S.d.price).replace(/[^\d]/g, "")) || 0, sh = (window.CRIXO2 && window.CRIXO2.secondHand) || {}, buyer = sh.buyerPct != null ? +sh.buyerPct : 5;
-    var web = Math.round(p * (1 + buyer / 100)), fee = Math.max(1000, Math.round(web * cfg().pct / 100));
+    if (!(+cfg().pct > 0)) buyer = 0;
+    var web = Math.round(p * (1 + buyer / 100)), fee = +cfg().pct > 0 ? Math.max(1000, Math.round(web * cfg().pct / 100)) : 0;
     return { p: p, web: web, fee: fee, recibe: web - fee, buyer: buyer };
   }
 
@@ -1906,11 +1907,11 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
       '<div class="card"><b>¿Cuántos días quieres que esté publicado?</b>' + PLANES.map(function (p) {
         var f = cuota(p.id); return '<label class="pl' + (p.id === S.d.plan ? " on" : "") + '"><b><span><input type="radio" name="qvplan" value="' + p.id + '"' + (p.id === S.d.plan ? " checked" : "") + ">" + esc(p.nombre) + " · " + p.dias + ' días</span><span>' + (f > 0 ? xaf(f) : "Gratis") + "</span></b><small>" + esc(p.txt) + "</small></label>";
       }).join("") + "</div>" +
-      '<div class="sum"><div><span>Tu precio</span><b>' + (c.p ? xaf(c.p) : "—") + "</b></div><div><span>Precio en la tienda (+" + c.buyer + " %)</span><b>" + (c.p ? xaf(c.web) : "—") + "</b></div><div><span>Comisión de CRIXOBAY al vender (" + cfg().pct + " %)</span><b>" + (c.p ? "−" + xaf(c.fee) : "—") + '</b></div><div class="t"><span>Recibes si se vende</span><b>' + (c.p ? xaf(c.recibe) : "—") + "</b></div>" +
+      '<div class="sum"><div><span>Tu precio</span><b>' + (c.p ? xaf(c.p) : "—") + "</b></div>" + (c.buyer > 0 ? "<div><span>Precio en la tienda (+" + c.buyer + " %)</span><b>" + (c.p ? xaf(c.web) : "—") + "</b></div>" : "") + (+cfg().pct > 0 ? "<div><span>Comisión de CRIXOBAY al vender (" + cfg().pct + " %)</span><b>" + (c.p ? "−" + xaf(c.fee) : "—") + "</b></div>" : "") + '<div class="t"><span>' + (+cfg().pct > 0 ? "Recibes si se vende" : "Recibes al vender (sin comisión)") + '</span><b>' + (c.p ? xaf(c.recibe) : "—") + "</b></div>" +
       "<div><span>Cuota del plan (se paga ahora)</span><b>" + (fee > 0 ? xaf(fee) : "Gratis") + "</b></div></div>" +
       (S.err ? '<p class="err" role="alert">' + esc(S.err) + "</p>" : "") + (S.msg ? '<p class="okm">' + esc(S.msg) + "</p>" : "") +
       '<button type="button" class="btn" data-v="enviar"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Enviando…" : fee > 0 ? "Crear anuncio y pagar el plan" : "Enviar mi anuncio") + "</button>" +
-      '<p class="ap-muted" style="font-size:13px">' + (fee > 0 ? "Después te mostramos a qué número enviar el saldo de llamadas. Tu anuncio se publica cuando el equipo confirme que llegó." : "El equipo lo revisa y lo publica. No pagas nada ahora.") + " La comisión solo se cobra si se vende. Los artículos de segunda mano no admiten devolución.</p>";
+      '<p class="ap-muted" style="font-size:13px">' + (fee > 0 ? "Después te mostramos a qué número enviar el saldo de llamadas. Tu anuncio se publica cuando el equipo confirme que llegó." : "El equipo lo revisa y lo publica. No pagas nada ahora.") + " " + (+cfg().pct > 0 ? "La comisión solo se cobra si se vende. " : "No cobramos comisión al vender. ") + "Los artículos de segunda mano no admiten devolución.</p>";
   }
   function htmlPago(r) {
     var num = r.pay_number || cfg().pay_number || "";
@@ -2089,4 +2090,62 @@ window.CRIXO_CONFIG = { apiBase: "https://crixo-api.timoteoobiang77.workers.dev"
     });
     cargar();
   };
+})();
+
+/* === Promoción de «Vender» (31 dic 2026): la reventa como opción principal === */
+(function () {
+  "use strict";
+  if (window.__crixoPromoVender) return; window.__crixoPromoVender = true;
+  var ID_B = "qx-pv-home", ID_C = "qx-pv-cat", ID_F = "qx-pv-fab", ID_X = "qx-pv-benef";
+  function css() {
+    if (document.getElementById("qx-pv-css")) return;
+    var st = document.createElement("style"); st.id = "qx-pv-css";
+    st.textContent =
+      ".qx-pvb{margin:12px 16px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#0b7a4b,#14a868 55%,#f5b301);color:#fff;box-shadow:0 8px 22px rgba(11,122,75,.28);position:relative;overflow:hidden}" +
+      ".qx-pvb h2{margin:0 0 4px;font-size:20px;line-height:1.2;color:#fff}.qx-pvb p{margin:0 0 10px;font-size:14px;line-height:1.35;color:#fff;opacity:.95}" +
+      ".qx-pvb ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}.qx-pvb li{background:rgba(255,255,255,.2);border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:600}" +
+      ".qx-pvb a.go{display:block;text-align:center;background:#fff;color:#0b5a38;font-weight:800;font-size:16px;padding:12px;border-radius:12px;text-decoration:none}" +
+      ".qx-pvb .qx-nuevo{display:inline-block;position:static;width:auto;height:auto;background:#f5b301;color:#1b1400;font-weight:800;font-size:11px;padding:3px 9px;border-radius:999px;margin:0 0 6px}" +
+      ".qx-pvb.cat{margin:8px 0 14px}" +
+      "#qx-pv-fab{position:fixed;right:14px;bottom:86px;z-index:60;background:#0b7a4b;color:#fff;font-weight:800;font-size:15px;padding:12px 16px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;gap:6px}" +
+      ".qx-new{position:absolute;top:-4px;right:-2px;background:#f5b301;color:#1b1400;font-weight:800;font-size:9.5px;padding:2px 6px;border-radius:999px;z-index:3;line-height:1.2}" +
+      "a.qc.qx-hl .qc-bub{box-shadow:0 0 0 3px #f5b301}a.qc{position:relative}" +
+      "#" + ID_X + "{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:#e8f7ef;border:1px solid #9fd8b9;color:#0b3d27;font-size:14px;line-height:1.45}#" + ID_X + " b{display:block;margin-bottom:4px;font-size:15px}" +
+      ":root[data-eff=dark] #" + ID_X + "{background:#10281d;border-color:#2c6a49;color:#d6f2e2}";
+    document.head.appendChild(st);
+  }
+  function banner(cls) {
+    var d = document.createElement("section"); d.className = "qx-pvb" + (cls ? " " + cls : "");
+    d.innerHTML = '<span class="qx-nuevo">NUEVO</span><h2>♻️ Vende lo que ya no usas</h2><p>Sube tu artículo en 2 minutos y llega a clientes de Malabo y Bata. Sin comisión al vender: lo que pides es lo que recibes.</p>' +
+      "<ul><li>📸 Hasta 4 fotos</li><li>✅ Lo revisa nuestro equipo</li><li>💸 0 % de comisión</li></ul>" +
+      '<a class="go" href="#/vender">Vender ahora</a>';
+    return d;
+  }
+  function aplicar() {
+    css();
+    var h = location.hash || "#/";
+    var home = h === "#/" || h === "" || h === "#";
+    var hero = document.querySelector("section.hero"), old = document.getElementById(ID_B);
+    if (home && hero) { if (!old) { var b = banner(); b.id = ID_B; hero.parentNode.insertBefore(b, hero.nextSibling); } } else if (old) old.remove();
+    var cat = /^#\/categoria\/segunda-mano/.test(h), oc = document.getElementById(ID_C);
+    if (cat) {
+      var ph = document.querySelector("h1.page-h") || document.querySelector("main h1, main h2");
+      if (!oc && ph && ph.parentNode) { var c = banner("cat"); c.id = ID_C; ph.parentNode.insertBefore(c, ph.nextSibling); }
+    } else if (oc) oc.remove();
+    var ocultarF = /^#\/(vender|panel|acceso|login|registro|pago|carrito|confirmacion)/.test(h), f = document.getElementById(ID_F);
+    if (ocultarF) { if (f) f.remove(); } else if (!f) { f = document.createElement("a"); f.id = ID_F; f.href = "#/vender"; f.innerHTML = "💰 Vender"; f.setAttribute("aria-label", "Vender un artículo de segunda mano"); document.body.appendChild(f); }
+    document.querySelectorAll('a.qc[href*="segunda-mano"]').forEach(function (a) {
+      if (a.querySelector(".qx-new")) return; a.classList.add("qx-hl");
+      var n = document.createElement("span"); n.className = "qx-new"; n.textContent = "VENDE"; a.appendChild(n);
+    });
+    var sv = document.getElementById("qx-sv");
+    if (sv && !document.getElementById(ID_X)) {
+      var x = document.createElement("div"); x.id = ID_X;
+      x.innerHTML = "<b>♻️ Convierte lo que no usas en dinero</b>Publica gratis, sin comisión. Eliges cuántos días se ve tu anuncio, el equipo lo revisa y los clientes de tu ciudad lo ven. Tu móvil, ropa, bici o electrodoméstico pueden ser de alguien más.";
+      sv.insertBefore(x, sv.firstChild);
+    }
+  }
+  var t = null; function prog() { if (t) return; t = setTimeout(function () { t = null; try { aplicar(); } catch (e) { /* nada */ } }, 150); }
+  function ini() { new MutationObserver(prog).observe(document.body, { childList: true, subtree: true }); window.addEventListener("hashchange", prog); prog(); }
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
 })();
